@@ -13,6 +13,7 @@ smabo のリポジトリどうしの決めごとの正本です。ここだけ�
 |----------|------|
 | `protocol.json` | プロトコル番号、送信元 prefix、誰がどのトピックを送り・受け取るか、型、説明 |
 | `face_schema.json` | 表情の設定の形（smabo-app が配り、smabo-sim が同じものを真似る） |
+| `odometry_cases.json` | オドメトリのテストケース。smabo-app と smabo-ros（`odom_source:=ros`）の計算が同じ結果になることを、両方のテストで確かめる |
 | `TOPICS.md` | トピックの一覧表（生成） |
 | `gen.py` | 写しを作る・ずれを確かめる |
 
@@ -20,7 +21,7 @@ smabo のリポジトリどうしの決めごとの正本です。ここだけ�
 
 ```mermaid
 flowchart LR
-  pj["protocol.json<br/>face_schema.json"] --> gen["gen.py"]
+  pj["protocol.json<br/>face_schema.json<br/>odometry_cases.json"] --> gen["gen.py"]
   gen --> web["smabo-web<br/>protocol.gen.ts"]
   gen --> app["smabo-app<br/>protocol.g.dart<br/>（アプリとサーバー）"]
   gen --> esp["smabo-esp32<br/>protocol_gen.py"]
@@ -47,9 +48,9 @@ python3 gen.py --check   # ずれていれば一覧を出して終了コード 1
 | リポジトリ | ファイル |
 |------------|----------|
 | smabo-web | `src/ws/protocol.gen.ts` |
-| smabo-app | `lib/core/wire/protocol.g.dart`、`test/face_schema.json`、`packages/smabo_hub/lib/src/protocol.g.dart`（ハブの振り分け表） |
+| smabo-app | `lib/core/wire/protocol.g.dart`、`test/face_schema.json`、`packages/smabo_hub/lib/src/protocol.g.dart`（ハブの振り分け表）、`packages/smabo_hub/test/odometry_cases.json` |
 | smabo-esp32 | `protocol_gen.py` |
-| smabo-ros | `smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py` |
+| smabo-ros | `smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py`、`smabo_ros/test/odometry_cases.json` |
 | smabo-sim | `smabo_sim/protocol_gen.py`、`tests/face_schema.json` |
 
 ## 変えるとき
