@@ -16,6 +16,22 @@ smabo のリポジトリどうしの決めごとの正本です。ここだけ�
 | `TOPICS.md` | トピックの一覧表（生成） |
 | `gen.py` | 写しを作る・ずれを確かめる |
 
+正本（オレンジ）から、各リポジトリの写しを作ります。
+
+```mermaid
+flowchart LR
+  pj["protocol.json<br/>face_schema.json"] --> gen["gen.py"]
+  gen --> web["smabo-web<br/>protocol.gen.ts"]
+  gen --> app["smabo-app<br/>protocol.g.dart<br/>（アプリとサーバー）"]
+  gen --> esp["smabo-esp32<br/>protocol_gen.py"]
+  gen --> ros["smabo-ros<br/>protocol_gen.py"]
+  gen --> sim["smabo-sim<br/>protocol_gen.py"]
+  gen --> md["TOPICS.md"]
+  classDef here fill:#fde7c8,stroke:#d9822b,stroke-width:3px,color:#222
+  class pj,gen here
+```
+
+
 ## 使い方
 
 smabo の各リポジトリを同じフォルダに並べてチェックアウトします（`smabo-repos/smabo-app`、

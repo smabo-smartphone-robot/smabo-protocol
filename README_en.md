@@ -14,6 +14,22 @@ This is the single source of the agreements between the smabo repositories. Edit
 | `TOPICS.md` | Table of topics (generated) |
 | `gen.py` | Writes the copies and checks for drift |
 
+The copies in each repository are made from the source (orange).
+
+```mermaid
+flowchart LR
+  pj["protocol.json<br/>face_schema.json"] --> gen["gen.py"]
+  gen --> web["smabo-web<br/>protocol.gen.ts"]
+  gen --> app["smabo-app<br/>protocol.g.dart<br/>(app and server)"]
+  gen --> esp["smabo-esp32<br/>protocol_gen.py"]
+  gen --> ros["smabo-ros<br/>protocol_gen.py"]
+  gen --> sim["smabo-sim<br/>protocol_gen.py"]
+  gen --> md["TOPICS.md"]
+  classDef here fill:#fde7c8,stroke:#d9822b,stroke-width:3px,color:#222
+  class pj,gen here
+```
+
+
 ## Usage
 
 Check out the smabo repositories side by side in one folder (`smabo-repos/smabo-app`,
