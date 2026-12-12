@@ -11,6 +11,7 @@ This is the single source of the agreements between the smabo repositories. Edit
 |------|----------|
 | `protocol.json` | Protocol number, source prefixes, who sends and receives each topic, types, descriptions |
 | `face_schema.json` | The shape of the face settings (served by smabo-app, mirrored by smabo-sim) |
+| `odometry_cases.json` | Odometry test cases: the tests of smabo-app and smabo-ros (`odom_source:=ros`) check that both compute the same result |
 | `TOPICS.md` | Table of topics (generated) |
 | `gen.py` | Writes the copies and checks for drift |
 
@@ -18,7 +19,7 @@ The copies in each repository are made from the source (orange).
 
 ```mermaid
 flowchart LR
-  pj["protocol.json<br/>face_schema.json"] --> gen["gen.py"]
+  pj["protocol.json<br/>face_schema.json<br/>odometry_cases.json"] --> gen["gen.py"]
   gen --> web["smabo-web<br/>protocol.gen.ts"]
   gen --> app["smabo-app<br/>protocol.g.dart<br/>(app and server)"]
   gen --> esp["smabo-esp32<br/>protocol_gen.py"]
@@ -45,9 +46,9 @@ Where the copies go:
 | Repository | File |
 |------------|------|
 | smabo-web | `src/ws/protocol.gen.ts` |
-| smabo-app | `lib/core/wire/protocol.g.dart`, `test/face_schema.json`, `packages/smabo_hub/lib/src/protocol.g.dart` (the server's routing tables) |
+| smabo-app | `lib/core/wire/protocol.g.dart`, `test/face_schema.json`, `packages/smabo_hub/lib/src/protocol.g.dart` (the server's routing tables), `packages/smabo_hub/test/odometry_cases.json` |
 | smabo-esp32 | `protocol_gen.py` |
-| smabo-ros | `smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py` |
+| smabo-ros | `smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py`, `smabo_ros/test/odometry_cases.json` |
 | smabo-sim | `smabo_sim/protocol_gen.py`, `tests/face_schema.json` |
 
 ## Making a change
