@@ -1,12 +1,12 @@
 {
-  "protocol": 1,
+  "protocol": 2,
   "source_prefixes": {
     "web": "/web",
     "app": "/app",
     "esp32": "/esp32"
   },
   "types": {
-    "/brain/info": "std_msgs/msg/String",
+    "/server/info": "std_msgs/msg/String",
     "/cmd_vel": "geometry_msgs/msg/Twist",
     "/config": "std_msgs/msg/String",
     "/config_url": "std_msgs/msg/String",
@@ -68,6 +68,13 @@
       "/webrtc/app_ice",
       "/phone/config",
       "/phone/config_url",
+      "/speech/recognized",
+      "/webrtc/web_offer",
+      "/vision/config",
+      "/vision/detections",
+      "/vision/markers",
+      "/cmd_vel",
+      "/servo/command",
       "/hello"
     ],
     "esp32": [
@@ -97,21 +104,57 @@
       "/config_url",
       "/phone/config",
       "/phone/config_url",
-      "/brain/info"
+      "/server/info"
     ],
     "app": [
       "/expression",
       "/look_at",
       "/speech/say",
       "/webrtc/answer",
-      "/brain/info"
+      "/webrtc/preview",
+      "/webrtc/web_answer",
+      "/webrtc/web_ice",
+      "/vision/config",
+      "/config",
+      "/joint_states",
+      "/server/info"
     ],
     "esp32": [
       "/cmd_vel",
       "/servo/command",
       "/ping",
-      "/brain/info"
+      "/server/info"
     ]
+  },
+  "extension": {
+    "prefix": "/ext",
+    "publish": [
+      "/cmd_vel",
+      "/servo/command",
+      "/expression",
+      "/look_at",
+      "/speech/say",
+      "/speech/recognized",
+      "/webrtc/answer",
+      "/hello"
+    ],
+    "subscribe": [
+      "/odom",
+      "/wheel_vel",
+      "/joint_states",
+      "/scan",
+      "/config",
+      "/imu/data",
+      "/gps/fix",
+      "/speech/recognized",
+      "/vision/detections",
+      "/vision/markers",
+      "/speech/audio",
+      "/webrtc/offer",
+      "/webrtc/app_ice",
+      "/server/info"
+    ],
+    "note": "外部のプログラム（PC などで動くもの。例: smabo-ros の smabo_ros_bridge）が、サーバー（smabo-app）にクライアントとしてつなぐときの表。画像処理と音声認識はスマホ（smabo-app）が行い、その結果や、選ばれていれば映像・音声データを外部に渡す。smabo-web の Nav・Plan タブは PC の rosbridge に直接つなぐので、ナビの指令（/goal_pose など）はサーバーを通らない。表にないトピックも /ext を付けて送れば web へ中継する"
   },
   "ros_only_topics": [
     "/goal_pose",
@@ -124,9 +167,9 @@
     "/look_at",
     "/speech/say"
   ],
-  "from_brain": [
+  "from_server": [
     "/odom",
-    "/brain/info",
+    "/server/info",
     "/vision/config",
     "/vision/detections",
     "/vision/markers",
@@ -135,43 +178,43 @@
     "/webrtc/answer"
   ],
   "notes": {
-    "/brain/info": "brain のプロトコル番号と版（JSON）。接続時と /hello の後",
+    "/server/info": "サーバー（smabo-app）のプロトコル番号と版、つながっている外部のプログラムの有無（JSON）。接続時と /hello の後、外部のプログラムがつながった・切れたとき",
     "/cmd_vel": "走行指令（速度と角速度）",
     "/config": "ESP32 の設定の写し（Wi-Fi を除く JSON）。変わったとき。web は REST で読み直す",
     "/config_url": "ESP32 の設定 REST API の場所（http://ip:port）。5 秒ごと",
     "/expression": "表情の名前（大文字小文字は区別しない）",
-    "/goal_pose": "ナビゲーションの目的地（smabo-brain-ros のみ）",
+    "/goal_pose": "ナビゲーションの目的地（ROS 2 の Nav2 を動かす外部のプログラムのみ。例: smabo-ros）",
     "/gps/fix": "スマホの GPS",
     "/hello": "クライアントのプロトコル番号と版（JSON）。接続のたびに 1 回",
     "/imu/data": "スマホの IMU",
-    "/initialpose": "自己位置の初期値（smabo-brain-ros のみ）",
+    "/initialpose": "自己位置の初期値（ROS 2 の Nav2 を動かす外部のプログラムのみ。例: smabo-ros）",
     "/joint_states": "サーボの角度",
     "/look_at": "目で追う先",
-    "/mode/command": "ナビゲーション／動作計画モードの起動・終了の指示（JSON、smabo-brain-ros のみ）",
-    "/nav/command": "SLAM・地図保存・ナビゲーションの指示（JSON、smabo-brain-ros のみ）",
+    "/mode/command": "ナビゲーション／動作計画モードの起動・終了の指示（JSON。ROS 2 の Nav2 / MoveIt 2 を動かす外部のプログラムのみ。例: smabo-ros）",
+    "/nav/command": "SLAM・地図保存・ナビゲーションの指示（JSON。ROS 2 の Nav2 / MoveIt 2 を動かす外部のプログラムのみ。例: smabo-ros）",
     "/odom": "車輪の速度から積分した自己位置",
     "/phone/config": "スマホの設定の全体（JSON）。変わったとき",
     "/phone/config_url": "スマホの設定 REST API の場所。5 秒ごと",
     "/ping": "WebSocket の往復確認（web → ESP32）",
     "/pong": "/ping の応答（ESP32 → web）",
-    "/scan": "LiDAR の距離。brain は web にもそのまま送る（Sensors タブの点群表示用）",
+    "/scan": "LiDAR の距離。サーバーは web にもそのまま送る（Sensors タブの点群表示用）",
     "/servo/command": "サーボの軌道",
-    "/speech/audio": "録音した音声（base64 の WAV）。brain が文字にする",
-    "/speech/recognized": "音声認識の結果",
+    "/speech/audio": "録音した音声（base64 の WAV）。スマホで「音声データを外部に送る」を選んだとき。外部のプログラムが文字にする",
+    "/speech/recognized": "音声認識の結果（スマホの OS の認識、または外部のプログラムの認識）",
     "/speech/say": "読み上げる文字列",
     "/vision/config": "画像処理の設定（JSON）",
     "/vision/detections": "画像処理の検出結果",
     "/vision/markers": "AR マーカー番号・QR の内容",
-    "/webrtc/answer": "WebRTC のシグナリング（brain → app）",
-    "/webrtc/app_ice": "WebRTC のシグナリング（app → brain）",
-    "/webrtc/offer": "WebRTC のシグナリング（app → brain）",
-    "/webrtc/preview": "プレビュー映像の開始・停止",
-    "/webrtc/web_answer": "WebRTC のシグナリング（web → brain）",
-    "/webrtc/web_ice": "WebRTC のシグナリング（web → brain）",
-    "/webrtc/web_offer": "WebRTC のシグナリング（brain → web）",
-    "/wheel_vel": "左右の車輪の速度。brain が /odom に積分し、web にもそのまま送る（車輪ごとの回転の確認用）"
+    "/webrtc/answer": "WebRTC のシグナリング（外部のプログラム → app）",
+    "/webrtc/app_ice": "WebRTC のシグナリング（app → 外部のプログラム）",
+    "/webrtc/offer": "WebRTC のシグナリング（app → 外部のプログラム）",
+    "/webrtc/preview": "プレビュー映像の開始・停止（web → カメラの送り手）",
+    "/webrtc/web_answer": "WebRTC のシグナリング（web → カメラの送り手）",
+    "/webrtc/web_ice": "WebRTC のシグナリング（web → カメラの送り手）",
+    "/webrtc/web_offer": "WebRTC のシグナリング（カメラの送り手 = app → web）",
+    "/wheel_vel": "左右の車輪の速度。サーバーが /odom に積分し、web にもそのまま送る（車輪ごとの回転の確認用）"
   },
-  "to_brain": [
+  "to_server": [
     "/hello",
     "/wheel_vel",
     "/joint_states",

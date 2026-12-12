@@ -5,10 +5,14 @@ protocol.json (topic tables, protocol number) and face_schema.json (the face
 expression schema smabo-app serves and smabo-sim mirrors) are the single source
 of truth. This script writes, into the sibling checkouts next to this one:
 
-  smabo-brain/brain/protocol_gen.py            tables for brain/topics.py (and smabo-brain-ros)
   smabo-web/src/ws/protocol.gen.ts             smabo-web's tables
   smabo-app/lib/core/wire/protocol.g.dart      smabo-app's tables
+  smabo-app/packages/smabo_hub/lib/src/protocol.g.dart
+                                               the phone hub's tables (every role + the extension)
   smabo-esp32/protocol_gen.py                  the ESP32's tables
+  smabo-ros/smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py
+                                               smabo-ros's tables (the bridge, relays, protocol check;
+                                               a checkout still named smabo-brain-ros is used too)
   smabo-sim/smabo_sim/protocol_gen.py          the simulated ESP32's and phone's tables
   smabo-app/test/face_schema.json              face schema (smabo-app's tests)
   smabo-sim/tests/face_schema.json             face schema (smabo-sim's tests)
@@ -50,10 +54,10 @@ def py_tuple(rows: list[tuple[str, str]], prefix: str = "") -> str:
     return "".join(f'    ({(chr(34) + prefix + t + chr(34) + ",").ljust(w)} "{ty}"),\n' for t, ty in rows)
 
 
-# ── smabo-brain ─────────────────────────────────────────────────────────────
-def brain() -> str:
-    out = [f'"""{HEADER}\n\nImported by brain/topics.py; see there for what the tables mean.\n"""\n\n',
-           f'PROTOCOL_VERSION = {P["protocol"]}\n\n',
+# ── Python tables (smabo-ros) ───────────────────────────────────────────────
+def py_tables() -> str:
+    """Every role's tables, plus what the server makes or uses itself."""
+    out = [f'PROTOCOL_VERSION = {P["protocol"]}\n\n',
            "SOURCE_PREFIXES: dict[str, str] = {\n",
            *(f'    "{r}": "{p}",\n' for r, p in P["source_prefixes"].items()), "}\n\n"]
     for kind in ("publish", "subscribe"):
@@ -61,9 +65,22 @@ def brain() -> str:
         for role in P[kind]:
             out.append(f'    "{role}": {{\n{py_dict(table(role, kind), "        ")}    }},\n')
         out.append("}\n\n")
-    for key in ("ros_only_topics", "app_topics", "from_brain"):
+    for key in ("ros_only_topics", "app_topics", "from_server"):
         items = ", ".join(f'"{t}"' for t in P[key])
         out.append(f"{key.upper()}: frozenset[str] = frozenset({{{items}}})\n")
+    return "".join(out)
+
+
+# ── smabo-ros ───────────────────────────────────────────────────────────────
+def ros_bridge() -> str:
+    ext = P["extension"]
+    out = [f'"""{HEADER}\n\nThe protocol tables for smabo-ros: smabo_ros_bridge (the server, smabo-app <-> ROS 2),\n'
+           'relays.launch.py and protocol_node. EXTENSION_* are what the bridge, as a program\n'
+           'outside the phone, sends to and receives from the server, with the "/ext" prefix.\n"""\n\n',
+           py_tables(), "\n",
+           f'EXTENSION_PREFIX = "{ext["prefix"]}"\n\n',
+           "EXTENSION_PUBLISH: dict[str, str] = {\n", py_dict([(t, TYPES[t]) for t in ext["publish"]], "    "), "}\n\n",
+           "EXTENSION_SUBSCRIBE: dict[str, str] = {\n", py_dict([(t, TYPES[t]) for t in ext["subscribe"]], "    "), "}\n"]
     return "".join(out)
 
 
@@ -75,13 +92,13 @@ def web() -> str:
     ros_only = set(P["ros_only_topics"])
     pub = [r for r in table("web", "publish") if r[0] not in ros_only]
     return (f"// {HEADER}\n"
-            "// smabo-web's side of the brain protocol (smabo-brain / smabo-brain-ros).\n\n"
+            "// smabo-web's side of the protocol (the server: smabo-app).\n\n"
             f"export const PROTOCOL_VERSION = {P['protocol']};\n"
             f"export const SOURCE_PREFIX = '{P['source_prefixes']['web']}';\n\n"
-            "/** Canonical topics published over the brain socket (sent as /web<topic>).\n"
-            " *  Navigation topics go over roslib to smabo-brain-ros instead. */\n"
+            "/** Canonical topics published over the server socket (sent as /web<topic>).\n"
+            " *  Navigation topics go over roslib to the ROS 2 side (e.g. smabo-ros) instead. */\n"
             f"export const PUBLISH: Record<string, string> = {{\n{ts(pub)}}};\n\n"
-            "/** Canonical topics read from the brain. */\n"
+            "/** Canonical topics read from the server. */\n"
             f"export const SUBSCRIBE: Record<string, string> = {{\n{ts(table('web', 'subscribe'))}}};\n")
 
 
@@ -90,7 +107,7 @@ def app() -> str:
     def dart(rows):
         return "".join(f"    '{t}': '{ty}',\n" for t, ty in rows)
     return (f"// {HEADER}\n\n"
-            "/// smabo-app's side of the brain protocol (see ros_compat.dart).\n"
+            "/// smabo-app's side of the protocol (see ros_compat.dart).\n"
             "class ProtocolTables {\n"
             f"  static const version = {P['protocol']};\n"
             f"  static const sourcePrefix = '{P['source_prefixes']['app']}';\n\n"
@@ -101,10 +118,40 @@ def app() -> str:
             "}\n")
 
 
+def hub() -> str:
+    """The server's (smabo_hub's) tables: every role's, plus the extension's (a program outside the phone)."""
+    ext = P["extension"]
+    roles = {r: (P["publish"][r], P["subscribe"][r]) for r in P["source_prefixes"]}
+    roles["ext"] = (ext["publish"], ext["subscribe"])
+
+    def topics(ts):
+        return "".join(f"      '{t}',\n" for t in ts)
+
+    def tset(name, ts, doc):
+        return f"  /// {doc}\n  static const {name} = <String>{{\n{''.join(f'    {chr(39)}{t}{chr(39)},{chr(10)}' for t in ts)}  }};\n\n"
+    prefixes = {**P["source_prefixes"], "ext": ext["prefix"]}
+    return (f"// {HEADER}\n\n"
+            "/// The server's view of the protocol: who publishes and reads what.\n"
+            "class HubTables {\n"
+            f"  static const version = {P['protocol']};\n\n"
+            "  /// Source prefix of each role (`ext` = a program outside the phone, e.g. smabo-ros).\n"
+            "  static const prefixes = <String, String>{\n"
+            + "".join(f"    '{r}': '{p}',\n" for r, p in prefixes.items()) + "  };\n\n"
+            "  /// Canonical topics each role publishes.\n"
+            "  static const publish = <String, Set<String>>{\n"
+            + "".join(f"    '{r}': {{\n{topics(pub)}    }},\n" for r, (pub, _) in roles.items()) + "  };\n\n"
+            "  /// Canonical topics each role reads.\n"
+            "  static const subscribe = <String, Set<String>>{\n"
+            + "".join(f"    '{r}': {{\n{topics(sub)}    }},\n" for r, (_, sub) in roles.items()) + "  };\n\n"
+            + tset("rosOnly", P["ros_only_topics"], "Topics smabo-web sends for the ROS 2 side only (the server hands them to the extension).")
+            + tset("appTopics", P["app_topics"], "/web topics delivered to smabo-app (not the ESP32).").rstrip("\n") + "\n"
+            "}\n")
+
+
 # ── smabo-esp32 / smabo-sim ────────────────────────────────────────────────
 def esp32() -> str:
     pre = P["source_prefixes"]["esp32"]
-    return (f'"""{HEADER}\n\nImported by brain_link.py."""\n\n'
+    return (f'"""{HEADER}\n\nImported by server_link.py."""\n\n'
             f"PROTOCOL_VERSION = {P['protocol']}\n"
             f'SOURCE_PREFIX = "{pre}"\n\n'
             f"ADVERTISE = (\n{py_tuple(table('esp32', 'publish'), pre)})\n"
@@ -125,26 +172,31 @@ def sim() -> str:
 # ── people ─────────────────────────────────────────────────────────────────
 def topics_md() -> str:
     roles = list(P["source_prefixes"])
+    ext = P["extension"]
     rows = []
     for t, ty in TYPES.items():
-        senders = [r for r in roles if t in P["publish"][r]] or (["brain"] if t in P["from_brain"] else [])
-        readers = [r for r in roles if t in P["subscribe"][r]] + (["brain"] if t in P["to_brain"] else [])
+        senders = [r for r in roles if t in P["publish"][r]] or (["server"] if t in P["from_server"] else [])
+        readers = [r for r in roles if t in P["subscribe"][r]] + (["server"] if t in P["to_server"] else [])
+        senders += ["ext"] if t in ext["publish"] else []
+        readers += ["ext"] if t in ext["subscribe"] else []
         rows.append(f"| `{t}` | `{ty}` | {', '.join(senders) or '-'} | {', '.join(readers) or '-'} "
                     f"| {P['notes'].get(t, '')} |")
     prefixes = ", ".join(f"{r} `{p}`" for r, p in P["source_prefixes"].items())
     return (f"<!-- {HEADER} -->\n\n# smabo のトピック表（プロトコル {P['protocol']}）\n\n"
-            f"送るときは送信元 prefix（{prefixes}）を付け、brain が外して正式名で配ります。\n"
-            "「brain」は brain 自身が作って送る、または brain が受け取って使うトピックです。"
-            "smabo-brain-ros のみのトピックは smabo-brain では捨てられます。\n\n"
+            f"送るときは送信元 prefix（{prefixes}）を付け、サーバー（smabo-app）が外して正式名で配ります。\n"
+            "「server」は、サーバー自身が作って送る（/odom、/server/info）、または受け取って使うトピックです。\n"
+            f"「ext」は、サーバーにつなぐ外部のプログラム（PC などで動くもの。例: smabo-ros）です（prefix `{ext['prefix']}`）。"
+            "外部のプログラムがつながっていないとき、ext だけが受け取るトピックは捨てられます。\n\n"
             "| トピック | 型 | 送る | 受け取る | 説明 |\n|---|---|---|---|---|\n"
             + "\n".join(rows) + "\n")
 
 
 OUTPUTS = {
-    "smabo-brain/brain/protocol_gen.py": brain,
     "smabo-web/src/ws/protocol.gen.ts": web,
     "smabo-app/lib/core/wire/protocol.g.dart": app,
+    "smabo-app/packages/smabo_hub/lib/src/protocol.g.dart": hub,
     "smabo-esp32/protocol_gen.py": esp32,
+    "smabo-ros/smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py": ros_bridge,
     "smabo-sim/smabo_sim/protocol_gen.py": sim,
     "smabo-app/test/face_schema.json": lambda: FACE_SCHEMA,
     "smabo-sim/tests/face_schema.json": lambda: FACE_SCHEMA,
@@ -157,6 +209,8 @@ def main(argv: list[str]) -> int:
     stale = []
     for rel, make in OUTPUTS.items():
         path = REPOS / rel
+        if rel.startswith("smabo-ros/") and not (REPOS / "smabo-ros").exists():
+            path = REPOS / "smabo-brain-ros" / rel.split("/", 1)[1]   # cloned before the rename
         if not path.parent.exists():          # that repository is not checked out
             print(f"skip  {rel}")
             continue

@@ -16,7 +16,7 @@ This is the single source of the agreements between the smabo repositories. Edit
 
 ## Usage
 
-Check out the smabo repositories side by side in one folder (`smabo-repos/smabo-brain`,
+Check out the smabo repositories side by side in one folder (`smabo-repos/smabo-app`,
 `smabo-repos/smabo-protocol`, …).
 
 ```bash
@@ -28,16 +28,23 @@ Where the copies go:
 
 | Repository | File |
 |------------|------|
-| smabo-brain | `brain/protocol_gen.py` (smabo-brain-ros also uses it through brain.topics) |
 | smabo-web | `src/ws/protocol.gen.ts` |
-| smabo-app | `lib/core/wire/protocol.g.dart`, `test/face_schema.json` |
+| smabo-app | `lib/core/wire/protocol.g.dart`, `test/face_schema.json`, `packages/smabo_hub/lib/src/protocol.g.dart` (the server's routing tables) |
 | smabo-esp32 | `protocol_gen.py` |
+| smabo-ros | `smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py` |
 | smabo-sim | `smabo_sim/protocol_gen.py`, `tests/face_schema.json` |
 
 ## Making a change
 
 1. Edit `protocol.json`. When you rename or remove a topic, or change a message's type or meaning, raise `protocol` by one.
 2. Run `python3 gen.py` to write the copies, make each repository's tests pass, and commit.
-3. If you raised the number, add a row to the "Versions and compatibility" table in smabo-brain's README.
+3. If you raised the number, add a row to the "Versions and compatibility" table below.
 
-smabo-brain's tests (`tests/test_protocol.py`) run `gen.py --check` when this repository is checked out next to it.
+## Versions and compatibility
+
+The server (smabo-app) logs it when a client's `/hello` carries a different protocol number (the client can still connect).
+
+| Protocol | What changed |
+|----------|--------------|
+| 1 | First version |
+| 2 | The server moved from smabo-brain on a PC into smabo-app, and pairing was removed. `/brain/info` renamed `/server/info`. Programs outside the phone (ext) can read `/speech/recognized`, `/vision/detections` and `/vision/markers` |

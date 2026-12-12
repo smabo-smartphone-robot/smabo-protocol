@@ -18,7 +18,7 @@ smabo のリポジトリどうしの決めごとの正本です。ここだけ�
 
 ## 使い方
 
-smabo の各リポジトリを同じフォルダに並べてチェックアウトします（`smabo-repos/smabo-brain`、
+smabo の各リポジトリを同じフォルダに並べてチェックアウトします（`smabo-repos/smabo-app`、
 `smabo-repos/smabo-protocol` …）。
 
 ```bash
@@ -30,16 +30,23 @@ python3 gen.py --check   # ずれていれば一覧を出して終了コード 1
 
 | リポジトリ | ファイル |
 |------------|----------|
-| smabo-brain | `brain/protocol_gen.py`（smabo-brain-ros も brain.topics 経由で使う） |
 | smabo-web | `src/ws/protocol.gen.ts` |
-| smabo-app | `lib/core/wire/protocol.g.dart`、`test/face_schema.json` |
+| smabo-app | `lib/core/wire/protocol.g.dart`、`test/face_schema.json`、`packages/smabo_hub/lib/src/protocol.g.dart`（ハブの振り分け表） |
 | smabo-esp32 | `protocol_gen.py` |
+| smabo-ros | `smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py` |
 | smabo-sim | `smabo_sim/protocol_gen.py`、`tests/face_schema.json` |
 
 ## 変えるとき
 
 1. `protocol.json` を直す。トピック名を変える・消す、メッセージの型や意味を変えるときは `protocol` を 1 つ上げる
 2. `python3 gen.py` で写しを作り、各リポジトリでテストを通してコミットする
-3. 番号を上げたら、smabo-brain の README の「バージョンと互換性」の表に行を足す
+3. 番号を上げたら、下の「バージョンと互換性」の表に行を足す
 
-smabo-brain のテスト（`tests/test_protocol.py`）は、隣にこのリポジトリがあれば `gen.py --check` を実行します。
+## バージョンと互換性
+
+サーバー（smabo-app）は、つないできたクライアントの `/hello` のプロトコル番号が違うと、ログに出して知らせます（つなぐことはできます）。
+
+| プロトコル | 変わったこと |
+|------------|--------------|
+| 1 | 最初の版 |
+| 2 | サーバーが PC の smabo-brain から smabo-app に移り、ペアリングをなくした。`/brain/info` を `/server/info` に改名。外部のプログラム（ext）が `/speech/recognized`・`/vision/detections`・`/vision/markers` を受け取れるようにした |
