@@ -15,11 +15,8 @@
     "/gps/fix": "sensor_msgs/msg/NavSatFix",
     "/hello": "std_msgs/msg/String",
     "/imu/data": "sensor_msgs/msg/Imu",
-    "/initialpose": "geometry_msgs/msg/PoseWithCovarianceStamped",
     "/joint_states": "sensor_msgs/msg/JointState",
     "/look_at": "geometry_msgs/msg/PoseStamped",
-    "/mode/command": "std_msgs/msg/String",
-    "/nav/command": "std_msgs/msg/String",
     "/odom": "nav_msgs/msg/Odometry",
     "/phone/config": "std_msgs/msg/String",
     "/phone/config_url": "std_msgs/msg/String",
@@ -159,7 +156,7 @@
       "/vision/config",
       "/server/info"
     ],
-    "note": "外部のプログラム（PC などで動くもの。例: smabo-ros の smabo_ros_bridge）が、サーバー（smabo-app）にクライアントとしてつなぐときの表。画像処理と音声認識はスマホ（smabo-app）が行い、その結果や、選ばれていれば映像・音声データを外部に渡す。smabo-web の Nav・Plan タブは PC の rosbridge に直接つなぐので、ナビの指令（/nav/command など）はサーバーを通らない（表 web_ros_topics）。表にないトピックも /ext を付けて送れば web へ中継する。observe のトピックは、web や app が送った指令の写しで、外部のプログラムには /observed/<送り手>/<トピック>（例: /observed/web/cmd_vel）として届く（見るだけ。ROS 側でも同じ名前）",
+    "note": "外部のプログラム（PC などで動くもの。例: smabo-ros の smabo_ros_bridge）が、サーバー（smabo-app）にクライアントとしてつなぐときの表。画像処理と音声認識はスマホ（smabo-app）が行い、その結果や、選ばれていれば映像・音声データを外部に渡す。表にないトピックも /ext を付けて送れば web へ中継する。observe のトピックは、web や app が送った指令の写しで、外部のプログラムには /observed/<送り手>/<トピック>（例: /observed/web/cmd_vel）として届く（見るだけ。ROS 側でも同じ名前）",
     "observe": [
       "/cmd_vel",
       "/servo/command",
@@ -168,12 +165,6 @@
       "/speech/say"
     ]
   },
-  "web_ros_topics": [
-    "/initialpose",
-    "/nav/command",
-    "/mode/command",
-    "/servo/command"
-  ],
   "app_topics": [
     "/expression",
     "/look_at",
@@ -208,20 +199,17 @@
     "/webrtc/answer"
   ],
   "notes": {
-    "/server/info": "サーバー（smabo-app）のプロトコル番号と版、つながっている外部のプログラムの有無（JSON）。接続時と /hello の後、外部のプログラムがつながった・切れたとき",
+    "/server/info": "サーバー（smabo-app）のプロトコル番号と版、つながっている外部のプログラムの有無（ext）と一覧（exts: [{addr, client, version, since}]。addr はサーバーから見た接続元のアドレス、since は接続した時刻〔UNIX 秒〕）（JSON）。接続時と /hello の後、外部のプログラムがつながった・切れたとき",
     "/cmd_vel": "走行指令（速度と角速度）",
     "/config": "ESP32 の設定の写し（Wi-Fi を除く JSON）。変わったとき。web は REST で読み直す",
     "/config_url": "ESP32 の設定 REST API の場所（http://ip:port）。5 秒ごと",
     "/expression": "表情の切り替え（JSON {\"id\", \"name\"}。name の大文字小文字は区別しない）。結果は /expression/result に同じ id で返る",
     "/expression/result": "/expression の結果（JSON {\"id\", \"status\", \"reason\"?}）。status は succeeded・rejected（reason: unknown_name・empty）",
     "/gps/fix": "スマホの GPS",
-    "/hello": "クライアントのプロトコル番号と版（JSON）。接続のたびに 1 回",
+    "/hello": "クライアントのプロトコル番号と版（JSON: protocol, client, version）。接続のたびに 1 回",
     "/imu/data": "スマホの IMU",
-    "/initialpose": "自己位置の初期値（smabo-web が smabo-ros の rosbridge に直接送る）",
     "/joint_states": "サーボの角度",
     "/look_at": "目で追う先",
-    "/mode/command": "ナビゲーション／動作計画モードの起動・終了の指示（JSON。smabo-web が smabo-ros の rosbridge に直接送る）",
-    "/nav/command": "SLAM・地図保存・ナビゲーションの指示（JSON。smabo-web が smabo-ros の rosbridge に直接送る）",
     "/odom": "車輪の速度から積分した自己位置",
     "/phone/config": "スマホの設定の全体（JSON）。変わったとき",
     "/phone/config_url": "スマホの設定 REST API の場所。5 秒ごと",

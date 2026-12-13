@@ -54,7 +54,7 @@ Where the copies go:
 ## Commands with a result, and what programs outside the phone see
 
 - `commands`: commands that answer (`say` on `/speech/say`, `expression` on `/expression`). Send `{"id", args…}` (JSON) on the command topic; the handler answers on the result topic with `{"id", "status", "reason"?}` and the same id. Status follows ROS 2 actions: accepted, succeeded, aborted, rejected. A command without an id is not taken
-- `web_ros_topics`: what smabo-web's Nav and Plan tabs send straight to smabo-ros's rosbridge, under these names, not through the server
+- The list of outside programs: the server sends `exts` in `/server/info`, the outside programs connected (address, the name and version from their `/hello`, and when they connected). What runs inside an outside program (whether it uses ROS, and so on) is not part of this protocol
 - `extension.observe`: copies of the commands web and the app send. Programs outside the phone get them as `/observed/<sender><topic>` (e.g. `/observed/web/cmd_vel`), to look at only
 - smabo-ros's smabo_ros_bridge turns these into ROS 2 actions (`/smabo/say`, `/smabo/set_expression`) and topics, and the settings (REST) into services (`/smabo/esp32/get_config` …)
 
@@ -72,4 +72,4 @@ The server (smabo-app) logs it when a client's `/hello` carries a different prot
 |----------|--------------|
 | 1 | First version |
 | 2 | The server moved from smabo-brain on a PC into smabo-app, and pairing was removed. `/brain/info` renamed `/server/info`. Programs outside the phone (ext) can read `/speech/recognized`, `/vision/detections` and `/vision/markers` |
-| 3 | `/speech/say` and `/expression` take JSON with an id and answer on `/speech/say/result` and `/expression/result` (the send-and-forget form is gone). The navigation commands (`/initialpose`, `/nav/command`, `/mode/command`) left the server's tables: smabo-web sends them straight to smabo-ros's rosbridge under their own names. `/goal_pose` is gone |
+| 3 | `/speech/say` and `/expression` take JSON with an id and answer on `/speech/say/result` and `/expression/result` (the send-and-forget form is gone). The navigation commands (`/initialpose`, `/nav/command`, `/mode/command`) left the server's tables: smabo-web sends them straight to smabo-ros's rosbridge under their own names. `/goal_pose` is gone Later, still as 3: the navigation commands left this protocol (they are names inside smabo-ros), and `exts` in `/server/info` (the list of outside programs) were added |

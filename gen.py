@@ -69,7 +69,7 @@ def py_tables() -> str:
         for role in P[kind]:
             out.append(f'    "{role}": {{\n{py_dict(table(role, kind), "        ")}    }},\n')
         out.append("}\n\n")
-    for key in ("web_ros_topics", "app_topics", "from_server"):
+    for key in ("app_topics", "from_server"):
         items = ", ".join(f'"{t}"' for t in P[key])
         out.append(f"{key.upper()}: frozenset[str] = frozenset({{{items}}})\n")
     return "".join(out)
@@ -79,7 +79,7 @@ def py_tables() -> str:
 def ros_bridge() -> str:
     ext = P["extension"]
     out = [f'"""{HEADER}\n\nThe protocol tables for smabo-ros: smabo_ros_bridge (the server, smabo-app <-> ROS 2),\n'
-           'WEB_ROS_TOPICS: what smabo-web sends straight to smabo-ros\'s rosbridge. EXTENSION_* are what the bridge, as a program\n'
+           'EXTENSION_* are what the bridge, as a program\n'
            'outside the phone, sends to and receives from the server, with the "/ext" prefix.\n"""\n\n',
            py_tables(), "\n",
            f'EXTENSION_PREFIX = "{ext["prefix"]}"\n\n',
@@ -108,9 +108,7 @@ def web() -> str:
             "/** Canonical topics published over the server socket (sent as /web<topic>). */\n"
             f"export const PUBLISH: Record<string, string> = {{\n{ts(table('web', 'publish'))}}};\n\n"
             "/** Canonical topics read from the server. */\n"
-            f"export const SUBSCRIBE: Record<string, string> = {{\n{ts(table('web', 'subscribe'))}}};\n\n"
-            "/** Topics the Nav / Plan tabs publish on smabo-ros's rosbridge, under these names. */\n"
-            f"export const ROS_PUBLISH: Record<string, string> = {{\n{ts([(t, TYPES[t]) for t in P['web_ros_topics']])}}};\n")
+            f"export const SUBSCRIBE: Record<string, string> = {{\n{ts(table('web', 'subscribe'))}}};\n")
 
 
 # ── smabo-app ───────────────────────────────────────────────────────────────
@@ -199,7 +197,6 @@ def topics_md() -> str:
         senders = [r for r in roles if t in P["publish"][r]] or (["server"] if t in P["from_server"] else [])
         readers = [r for r in roles if t in P["subscribe"][r]] + (["server"] if t in P["to_server"] else [])
         senders += ["ext"] if t in ext["publish"] else []
-        senders += ["web（smabo-ros の rosbridge へ）"] if t in P["web_ros_topics"] else []
         readers += ["ext"] if t in ext["subscribe"] else []
         readers += [f"ext（写し {OBSERVED_PREFIX}/…）"] if t in ext["observe"] else []
         rows.append(f"| `{t}` | `{ty}` | {', '.join(senders) or '-'} | {', '.join(readers) or '-'} "
