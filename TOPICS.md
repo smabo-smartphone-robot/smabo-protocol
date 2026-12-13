@@ -20,27 +20,24 @@ goal に `{"id", 引数…}`（JSON）を送ると、受け手（handler）が�
 
 | トピック | 型 | 送る | 受け取る | 説明 |
 |---|---|---|---|---|
-| `/server/info` | `std_msgs/msg/String` | server | web, app, esp32, ext | サーバー（smabo-app）のプロトコル番号と版、つながっている外部のプログラムの有無（JSON）。接続時と /hello の後、外部のプログラムがつながった・切れたとき |
+| `/server/info` | `std_msgs/msg/String` | server | web, app, esp32, ext | サーバー（smabo-app）のプロトコル番号と版、つながっている外部のプログラムの有無（ext）と一覧（exts: [{addr, client, version, since}]。addr はサーバーから見た接続元のアドレス、since は接続した時刻〔UNIX 秒〕）（JSON）。接続時と /hello の後、外部のプログラムがつながった・切れたとき |
 | `/cmd_vel` | `geometry_msgs/msg/Twist` | web, app, ext | esp32, ext（写し /observed/…） | 走行指令（速度と角速度） |
 | `/config` | `std_msgs/msg/String` | esp32 | web, app, server, ext | ESP32 の設定の写し（Wi-Fi を除く JSON）。変わったとき。web は REST で読み直す |
 | `/config_url` | `std_msgs/msg/String` | esp32 | web | ESP32 の設定 REST API の場所（http://ip:port）。5 秒ごと |
 | `/expression` | `std_msgs/msg/String` | web, ext | app, ext（写し /observed/…） | 表情の切り替え（JSON {"id", "name"}。name の大文字小文字は区別しない）。結果は /expression/result に同じ id で返る |
 | `/expression/result` | `std_msgs/msg/String` | app | web, ext | /expression の結果（JSON {"id", "status", "reason"?}）。status は succeeded・rejected（reason: unknown_name・empty） |
 | `/gps/fix` | `sensor_msgs/msg/NavSatFix` | app | web, ext | スマホの GPS |
-| `/hello` | `std_msgs/msg/String` | web, app, esp32, ext | server | クライアントのプロトコル番号と版（JSON）。接続のたびに 1 回 |
+| `/hello` | `std_msgs/msg/String` | web, app, esp32, ext | server | クライアントのプロトコル番号と版（JSON: protocol, client, version）。接続のたびに 1 回 |
 | `/imu/data` | `sensor_msgs/msg/Imu` | app | web, ext | スマホの IMU |
-| `/initialpose` | `geometry_msgs/msg/PoseWithCovarianceStamped` | web（smabo-ros の rosbridge へ） | - | 自己位置の初期値（smabo-web が smabo-ros の rosbridge に直接送る） |
 | `/joint_states` | `sensor_msgs/msg/JointState` | esp32 | app, server, ext | サーボの角度 |
 | `/look_at` | `geometry_msgs/msg/PoseStamped` | web, ext | app, ext（写し /observed/…） | 目で追う先 |
-| `/mode/command` | `std_msgs/msg/String` | web（smabo-ros の rosbridge へ） | - | ナビゲーション／動作計画モードの起動・終了の指示（JSON。smabo-web が smabo-ros の rosbridge に直接送る） |
-| `/nav/command` | `std_msgs/msg/String` | web（smabo-ros の rosbridge へ） | - | SLAM・地図保存・ナビゲーションの指示（JSON。smabo-web が smabo-ros の rosbridge に直接送る） |
 | `/odom` | `nav_msgs/msg/Odometry` | server | web, ext | 車輪の速度から積分した自己位置 |
 | `/phone/config` | `std_msgs/msg/String` | app | web, ext | スマホの設定の全体（JSON）。変わったとき |
 | `/phone/config_url` | `std_msgs/msg/String` | app | web | スマホの設定 REST API の場所。5 秒ごと |
 | `/ping` | `std_msgs/msg/String` | web | esp32 | WebSocket の往復確認（web → ESP32） |
 | `/pong` | `std_msgs/msg/String` | esp32 | web | /ping の応答（ESP32 → web） |
 | `/scan` | `sensor_msgs/msg/LaserScan` | esp32 | web, ext | LiDAR の距離。サーバーは web にもそのまま送る（Sensors タブの点群表示用） |
-| `/servo/command` | `trajectory_msgs/msg/JointTrajectory` | web, app, ext, web（smabo-ros の rosbridge へ） | esp32, ext（写し /observed/…） | サーボの軌道 |
+| `/servo/command` | `trajectory_msgs/msg/JointTrajectory` | web, app, ext | esp32, ext（写し /observed/…） | サーボの軌道 |
 | `/speech/audio` | `audio_common_msgs/msg/AudioData` | app | server, ext | 録音した音声（base64 の WAV）。スマホで「音声データを外部に送る」を選んだとき。外部のプログラムが文字にする |
 | `/speech/recognized` | `std_msgs/msg/String` | app, ext | web, ext | 音声認識の結果（スマホの OS の認識、または外部のプログラムの認識） |
 | `/speech/say` | `std_msgs/msg/String` | web, ext | app, ext（写し /observed/…） | 読み上げ（JSON {"id", "text"}）。結果は /speech/say/result に同じ id で返る |
