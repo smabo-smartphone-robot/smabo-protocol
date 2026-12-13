@@ -41,6 +41,7 @@ P = json.loads((HERE / "protocol.json").read_text(encoding="utf-8"))
 FACE_SCHEMA = (HERE / "face_schema.json").read_text(encoding="utf-8")
 ODOMETRY_CASES = (HERE / "odometry_cases.json").read_text(encoding="utf-8")
 TYPES: dict[str, str] = P["types"]
+OBSERVED_PREFIX = "/observed"   # where the extension receives copies of web's and app's commands
 
 
 def table(role: str, kind: str) -> list[tuple[str, str]]:
@@ -68,7 +69,7 @@ def py_tables() -> str:
         for role in P[kind]:
             out.append(f'    "{role}": {{\n{py_dict(table(role, kind), "        ")}    }},\n')
         out.append("}\n\n")
-    for key in ("ros_only_topics", "app_topics", "from_server"):
+    for key in ("web_ros_topics", "app_topics", "from_server"):
         items = ", ".join(f'"{t}"' for t in P[key])
         out.append(f"{key.upper()}: frozenset[str] = frozenset({{{items}}})\n")
     return "".join(out)
@@ -78,12 +79,20 @@ def py_tables() -> str:
 def ros_bridge() -> str:
     ext = P["extension"]
     out = [f'"""{HEADER}\n\nThe protocol tables for smabo-ros: smabo_ros_bridge (the server, smabo-app <-> ROS 2),\n'
-           'relays.launch.py and protocol_node. EXTENSION_* are what the bridge, as a program\n'
+           'WEB_ROS_TOPICS: what smabo-web sends straight to smabo-ros\'s rosbridge. EXTENSION_* are what the bridge, as a program\n'
            'outside the phone, sends to and receives from the server, with the "/ext" prefix.\n"""\n\n',
            py_tables(), "\n",
            f'EXTENSION_PREFIX = "{ext["prefix"]}"\n\n',
            "EXTENSION_PUBLISH: dict[str, str] = {\n", py_dict([(t, TYPES[t]) for t in ext["publish"]], "    "), "}\n\n",
-           "EXTENSION_SUBSCRIBE: dict[str, str] = {\n", py_dict([(t, TYPES[t]) for t in ext["subscribe"]], "    "), "}\n"]
+           "EXTENSION_SUBSCRIBE: dict[str, str] = {\n", py_dict([(t, TYPES[t]) for t in ext["subscribe"]], "    "), "}\n\n",
+           f'OBSERVED_PREFIX = "{OBSERVED_PREFIX}"\n\n',
+           "# Commands web / app send, copied to the extension as /observed/<sender><topic> (read only)\n",
+           "EXTENSION_OBSERVE: dict[str, str] = {\n", py_dict([(t, TYPES[t]) for t in ext["observe"]], "    "), "}\n\n",
+           "# Commands with a result: name -> handler role, goal and result topics, goal arguments\n",
+           "COMMANDS: dict[str, dict] = {\n",
+           *(f'    "{n}": {{"handler": "{c["handler"]}", "goal": "{c["goal"]}", "result": "{c["result"]}", '
+             f'"args": ({"".join(chr(34) + a + chr(34) + ", " for a in c["args"])})}},\n' for n, c in P["commands"].items()),
+           "}\n"]
     return "".join(out)
 
 
@@ -92,17 +101,16 @@ def web() -> str:
     def ts(rows):
         w = max(len(t) for t, _ in rows) + 3
         return "".join(f"  {(chr(39) + t + chr(39) + ':').ljust(w)} '{ty}',\n" for t, ty in rows)
-    ros_only = set(P["ros_only_topics"])
-    pub = [r for r in table("web", "publish") if r[0] not in ros_only]
     return (f"// {HEADER}\n"
             "// smabo-web's side of the protocol (the server: smabo-app).\n\n"
             f"export const PROTOCOL_VERSION = {P['protocol']};\n"
             f"export const SOURCE_PREFIX = '{P['source_prefixes']['web']}';\n\n"
-            "/** Canonical topics published over the server socket (sent as /web<topic>).\n"
-            " *  Navigation topics go over roslib to the ROS 2 side (e.g. smabo-ros) instead. */\n"
-            f"export const PUBLISH: Record<string, string> = {{\n{ts(pub)}}};\n\n"
+            "/** Canonical topics published over the server socket (sent as /web<topic>). */\n"
+            f"export const PUBLISH: Record<string, string> = {{\n{ts(table('web', 'publish'))}}};\n\n"
             "/** Canonical topics read from the server. */\n"
-            f"export const SUBSCRIBE: Record<string, string> = {{\n{ts(table('web', 'subscribe'))}}};\n")
+            f"export const SUBSCRIBE: Record<string, string> = {{\n{ts(table('web', 'subscribe'))}}};\n\n"
+            "/** Topics the Nav / Plan tabs publish on smabo-ros's rosbridge, under these names. */\n"
+            f"export const ROS_PUBLISH: Record<string, string> = {{\n{ts([(t, TYPES[t]) for t in P['web_ros_topics']])}}};\n")
 
 
 # ── smabo-app ───────────────────────────────────────────────────────────────
@@ -146,8 +154,9 @@ def hub() -> str:
             "  /// Canonical topics each role reads.\n"
             "  static const subscribe = <String, Set<String>>{\n"
             + "".join(f"    '{r}': {{\n{topics(sub)}    }},\n" for r, (_, sub) in roles.items()) + "  };\n\n"
-            + tset("rosOnly", P["ros_only_topics"], "Topics smabo-web sends for the ROS 2 side only (the server hands them to the extension).")
-            + tset("appTopics", P["app_topics"], "/web topics delivered to smabo-app (not the ESP32).").rstrip("\n") + "\n"
+            + tset("appTopics", P["app_topics"], "/web and /ext topics delivered to smabo-app (not the ESP32).")
+            + tset("observe", ext["observe"], f"Commands from web and app also copied to the extension, as `{OBSERVED_PREFIX}/<role><topic>` (read only).")
+            + f"  static const observedPrefix = '{OBSERVED_PREFIX}';\n"
             "}\n")
 
 
@@ -172,6 +181,15 @@ def sim() -> str:
     return "".join(out)
 
 
+def commands_md() -> str:
+    rows = "".join(f"| {n} | {c['handler']} | `{c['goal']}` | `{c['result']}` | {', '.join(c['args'])} |\n"
+                   for n, c in P["commands"].items())
+    return ("## 結果の返る指令\n\n"
+            "goal に `{\"id\", 引数…}`（JSON）を送ると、受け手（handler）が同じ id で result に "
+            "`{\"id\", \"status\", \"reason\"?}` を返します。status は accepted・succeeded・aborted・rejected です。\n\n"
+            "| 指令 | 受け手 | goal | result | 引数 |\n|---|---|---|---|---|\n" + rows + "\n## トピック\n\n")
+
+
 # ── people ─────────────────────────────────────────────────────────────────
 def topics_md() -> str:
     roles = list(P["source_prefixes"])
@@ -181,7 +199,9 @@ def topics_md() -> str:
         senders = [r for r in roles if t in P["publish"][r]] or (["server"] if t in P["from_server"] else [])
         readers = [r for r in roles if t in P["subscribe"][r]] + (["server"] if t in P["to_server"] else [])
         senders += ["ext"] if t in ext["publish"] else []
+        senders += ["web（smabo-ros の rosbridge へ）"] if t in P["web_ros_topics"] else []
         readers += ["ext"] if t in ext["subscribe"] else []
+        readers += [f"ext（写し {OBSERVED_PREFIX}/…）"] if t in ext["observe"] else []
         rows.append(f"| `{t}` | `{ty}` | {', '.join(senders) or '-'} | {', '.join(readers) or '-'} "
                     f"| {P['notes'].get(t, '')} |")
     prefixes = ", ".join(f"{r} `{p}`" for r, p in P["source_prefixes"].items())
@@ -189,7 +209,9 @@ def topics_md() -> str:
             f"送るときは送信元 prefix（{prefixes}）を付け、サーバー（smabo-app）が外して正式名で配ります。\n"
             "「server」は、サーバー自身が作って送る（/odom、/server/info）、または受け取って使うトピックです。\n"
             f"「ext」は、サーバーにつなぐ外部のプログラム（PC などで動くもの。例: smabo-ros）です（prefix `{ext['prefix']}`）。"
-            "外部のプログラムがつながっていないとき、ext だけが受け取るトピックは捨てられます。\n\n"
+            "外部のプログラムがつながっていないとき、ext だけが受け取るトピックは捨てられます。\n"
+            f"「ext（写し）」は、web や app が送った指令の写しが、外部のプログラムに `{OBSERVED_PREFIX}/<送り手><トピック>`（例: `{OBSERVED_PREFIX}/web/cmd_vel`）として届くものです（見るだけ）。\n\n"
+            + commands_md() +
             "| トピック | 型 | 送る | 受け取る | 説明 |\n|---|---|---|---|---|\n"
             + "\n".join(rows) + "\n")
 
