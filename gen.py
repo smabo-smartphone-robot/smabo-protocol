@@ -11,8 +11,7 @@ of truth. This script writes, into the sibling checkouts next to this one:
                                                the phone hub's tables (every role + the extension)
   smabo-esp32/protocol_gen.py                  the ESP32's tables
   smabo-ros/smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py
-                                               smabo-ros's tables (the bridge, relays, protocol check;
-                                               a checkout still named smabo-brain-ros is used too)
+                                               smabo-ros's tables (the bridge, relays, protocol check)
   smabo-sim/smabo_sim/protocol_gen.py          the simulated ESP32's and phone's tables
   smabo-app/test/face_schema.json              face schema (smabo-app's tests)
   smabo-sim/tests/face_schema.json             face schema (smabo-sim's tests)
@@ -233,8 +232,6 @@ def main(argv: list[str]) -> int:
     stale = []
     for rel, make in OUTPUTS.items():
         path = REPOS / rel
-        if rel.startswith("smabo-ros/") and not (REPOS / "smabo-ros").exists():
-            path = REPOS / "smabo-brain-ros" / rel.split("/", 1)[1]   # cloned before the rename
         if not path.parent.exists():          # that repository is not checked out
             print(f"skip  {rel}")
             continue
