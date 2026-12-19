@@ -20,28 +20,41 @@ goal に `{"id", 引数…}`（JSON）を送ると、受け手（handler）が�
 
 | トピック | 型 | 送る | 受け取る | 説明 |
 |---|---|---|---|---|
-| `/server/info` | `std_msgs/msg/String` | server | web, app, esp32, ext | サーバー（smabo-app）のプロトコル番号と版、つながっている外部のプログラムの有無（ext）と一覧（exts: [{addr, client, version, since}]。addr はサーバーから見た接続元のアドレス、since は接続した時刻〔UNIX 秒〕）（JSON）。接続時と /hello の後、外部のプログラムがつながった・切れたとき |
+| `/base` | `std_msgs/msg/String` | server | web, server, ext | 台車の情報（JSON {"on", "measured", "max_linear"?, "max_angular"?, "wheels"?: {"separation"?, "radius"?}, "odom"?: {"frame"?, "base_frame"?, "covariance"?}, "size"?: {"front", "back", "left", "right"}}）。走らせる側（LLM のツール・オドメトリの計算・smabo-web・smabo-ros）は、ESP32 の設定ではなくこれを読む。単位は m・rad・秒。on は今 /cmd_vel で走れるか、measured は実際に動いた量を測れるか（/wheel_vel か、自分の /odom）、wheels は左右 2 輪の台車の車輪の間隔と半径、odom は /wheel_vel から計算する /odom の frame 名と共分散、size は base_link から車体の端までの長さ（障害物の手前で止まるために使う。なければ smabo の大きさ）。サーバーが ESP32 の /config から作り、変わったときと、相手がつながったときに送る。走らせる機器が自分の情報を /esp32/base として送れば、そちらを使う |
 | `/cmd_vel` | `geometry_msgs/msg/Twist` | web, app, ext | esp32, ext（写し /observed/…） | 走行指令（速度と角速度） |
 | `/config` | `std_msgs/msg/String` | esp32 | web, app, server, ext | ESP32 の設定の写し（Wi-Fi を除く JSON）。変わったとき。web は REST で読み直す |
 | `/config_url` | `std_msgs/msg/String` | esp32 | web | ESP32 の設定 REST API の場所（http://ip:port）。5 秒ごと |
 | `/expression` | `std_msgs/msg/String` | web, ext | app, ext（写し /observed/…） | 表情の切り替え（JSON {"id", "name"}。name の大文字小文字は区別しない）。結果は /expression/result に同じ id で返る |
 | `/expression/result` | `std_msgs/msg/String` | app | web, ext | /expression の結果（JSON {"id", "status", "reason"?}）。status は succeeded・rejected（reason: unknown_name・empty） |
+| `/camera/snapshot` | `std_msgs/msg/String` | server | app | スマホのカメラの写真を 1 枚求める（JSON {"id"}）。サーバーの LLM のツール look が使う。結果は /camera/snapshot/result に同じ id で返る |
+| `/camera/snapshot/result` | `std_msgs/msg/String` | app | server | /camera/snapshot の結果（JSON {"id", "status", "reason"?, "mime"?, "data"?}）。status は succeeded（data は base64 の画像。長い辺が 768 px までの JPEG）・rejected（reason: camera_off）・aborted。サーバーが受け取り、web にも外部のプログラムにも渡さない |
 | `/gps/fix` | `sensor_msgs/msg/NavSatFix` | app | web, ext | スマホの GPS |
-| `/hello` | `std_msgs/msg/String` | web, app, esp32, ext | server | クライアントのプロトコル番号と版（JSON: protocol, client, version）。接続のたびに 1 回 |
+| `/hello` | `std_msgs/msg/String` | web, app, esp32, ext | server | クライアントのプロトコル番号と版（JSON: protocol, client, version, program?）。接続のたびに 1 回。1 つの外部のプログラムが /ext と /esp32 の 2 つの接続を使うときは、両方に同じ program（重ならない文字列）を付ける。すると、機器として送ったデータは、自分の /ext の接続には戻らない |
 | `/imu/data` | `sensor_msgs/msg/Imu` | app | web, ext | スマホの IMU |
 | `/joint_states` | `sensor_msgs/msg/JointState` | esp32 | app, server, ext | サーボの角度 |
+| `/joints` | `std_msgs/msg/String` | server | web, app, server, ext | 関節の一覧（JSON {"on", "joints": [{"name", "type", "min", "max", "home"?, "last"?, "max_speed"?, "enabled", "reads_position"}], "arms"?: [{"name", "steps": [{"xyz", "rpy"?, "joint"?, "axis"?}], "gripper"?: {"joint", "open", "closed"}, "keep_out"?: [{"min", "max"}]}]}）。関節を動かす側（LLM のツール・smabo-web・smabo-ros など）は、ESP32 の設定ではなくこれを読む。値の単位は /servo/command・/joint_states と同じ rad（直動は m）、max_speed は毎秒。type は revolute・prismatic。on は今動かせるか（サーボの機能がオンか）、enabled はその関節に力が入っているか、reads_position は /joint_states が実際に読み取った位置か（false は指令した値）、home は初期位置、last は最後の位置。arms はアームの形（なくてもよい。あると、サーバーが手先の位置を計算し、LLM が手先を動かせる）: steps は base_link から手先までを URDF の joint と同じ順・同じ意味で並べたもの（joint のない段は固定。単位は m・rad）、gripper は開閉する関節とその開・閉の位置、keep_out はアームが入ってはいけない箱（base_link から見た 2 つの角、m）。サーバーが ESP32 の /config から作り、変わったときと、相手がつながったときに送る。関節を動かす機器が自分の一覧を /esp32/joints として送れば、そちらを使う |
+| `/llm/input` | `std_msgs/msg/String` | ext | server | LLM の会話ホストに、声を通さずに文字で話しかける（data がその文）。返事は /llm/reply。声で話すかは会話ホストの設定どおり（話す） |
+| `/llm/reply` | `std_msgs/msg/String` | server | web, ext | 会話ホストの答え（JSON {"input", "via", "text", "ok", "error"?}）。1 回の話しかけごとに 1 つ。via は speech（声）・text（文字）。text は返事の文（ツールを使ったあとの文も含めてつなげたもの） |
 | `/look_at` | `geometry_msgs/msg/PoseStamped` | web, ext | app, ext（写し /observed/…） | 目で追う先 |
-| `/odom` | `nav_msgs/msg/Odometry` | server | web, ext | 車輪の速度から積分した自己位置 |
+| `/odom` | `nav_msgs/msg/Odometry` | server | web, server, ext | 車輪の速度から積分した自己位置。走らせる機器が自分で計算した位置を /esp32/odom として送れば、サーバーは計算せずに、それを配る |
 | `/phone/config` | `std_msgs/msg/String` | app | web, ext | スマホの設定の全体（JSON）。変わったとき |
 | `/phone/config_url` | `std_msgs/msg/String` | app | web | スマホの設定 REST API の場所。5 秒ごと |
 | `/ping` | `std_msgs/msg/String` | web | esp32 | WebSocket の往復確認（web → ESP32） |
 | `/pong` | `std_msgs/msg/String` | esp32 | web | /ping の応答（ESP32 → web） |
-| `/scan` | `sensor_msgs/msg/LaserScan` | esp32 | web, ext | LiDAR の距離。サーバーは web にもそのまま送る（Sensors タブの点群表示用） |
+| `/range` | `sensor_msgs/msg/Range` | esp32 | web, server, ext | 距離センサー 1 つの値。header.frame_id はセンサーの名前（/sensors の name）、range は m。max_range 以上は「何もない」、0 は「当たっている」（バンパーや、床がないことを知らせる段差センサーもこの形で送れる）。種類によらず、サーバーが障害物の手前で止まるために使う。1 秒に 5 回以上送る |
+| `/scan` | `sensor_msgs/msg/LaserScan` | esp32 | web, server, ext | LiDAR の距離。サーバーは web にもそのまま送る（Sensors タブの点群表示用）。サーバーは障害物の手前で止まるためにも使う |
+| `/sensors` | `std_msgs/msg/String` | server | web, server, ext | 距離を測るセンサーの取り付け位置（JSON {"sensors": [{"name", "x", "y", "yaw"}]}）。name は /range・/scan の header.frame_id と同じ。x・y は base_link から見た位置（前・左が正、m）、yaw は向き（左回りが正、rad）。サーバーが ESP32 の /config の sensors と lidar から作り、変わったときと、相手がつながったときに送る。センサーを持つ機器が自分の一覧を /esp32/sensors として送れば、そちらを使う |
+| `/server/info` | `std_msgs/msg/String` | server | web, app, esp32, ext | サーバー（smabo-app）のプロトコル番号と版、つながっている外部のプログラムの有無（ext）と一覧（exts: [{addr, client, version, since}]。addr はサーバーから見た接続元のアドレス、since は接続した時刻〔UNIX 秒〕）（JSON）。devices: true は、機器（/esp32 の接続）を複数つなげることと、/hello の program に対応していること。接続時と /hello の後、外部のプログラムがつながった・切れたとき |
 | `/servo/command` | `trajectory_msgs/msg/JointTrajectory` | web, app, ext | esp32, ext（写し /observed/…） | サーボの軌道 |
-| `/speech/audio` | `audio_common_msgs/msg/AudioData` | app | server, ext | 録音した音声（base64 の WAV）。スマホで「音声データを外部に送る」を選んだとき。外部のプログラムが文字にする |
-| `/speech/recognized` | `std_msgs/msg/String` | app, ext | web, ext | 音声認識の結果（スマホの OS の認識、または外部のプログラムの認識） |
+| `/speech/audio` | `smabo_interfaces/msg/SpeechAudio` | app | server, ext | 録音した音声（{id, data}。data は base64 の WAV）。スマホで「音声データを外部に送る」を選んだとき、または LLM の音声認識で「機能拡張に送る」を選んだとき。id が付いているものは LLM からの依頼で、外部のプログラムは文字にして同じ id で /speech/recognized に返す |
+| `/speech/recognized` | `smabo_interfaces/msg/SpeechText` | app, ext | web, ext | 音声認識の結果（{id, data, error}。data は文字）。id が空なら知らせるだけ（スマホの OS の認識など）。/speech/audio の id を付けたものは LLM への返事で、60 秒以内の 1 回だけ受け取る。失敗したら error に理由を入れる |
 | `/speech/say` | `std_msgs/msg/String` | web, ext | app, ext（写し /observed/…） | 読み上げ（JSON {"id", "text"}）。結果は /speech/say/result に同じ id で返る |
 | `/speech/say/result` | `std_msgs/msg/String` | app | web, ext | /speech/say の結果（JSON {"id", "status", "reason"?}）。status は accepted（話し始めた）・succeeded（話し終えた）・aborted（別の発話で止まった。reason: preempted）・rejected（話さなかった。reason: tts_off・repeated・empty） |
+| `/tool/call` | `std_msgs/msg/String` | server | ext | 登録したツールの呼び出し（JSON {"id", "name", "args"}）。同じ id で /tool/result に返す |
+| `/tool/cancel` | `std_msgs/msg/String` | server | ext | 実行中のツールをやめてほしい（JSON {"id", "reason"}）。id は /tool/call のもの。reason は stopped（止めてと言われた）・timeout・browser_took_over など。受け取ったら、体を動かしているものをすぐに止める。サーバーはもう結果を待っていない |
+| `/tool/result` | `std_msgs/msg/String` | ext | server | /tool/call の結果（JSON {"id", "status", "reason"?, "content"?}）。status は succeeded・aborted・rejected。content は LLM に返す文（文字列） |
+| `/tools` | `std_msgs/msg/String` | ext | server | 外部のプログラムが LLM 用のツールを登録する（JSON の配列。1 つは MCP のツールの定義と同じ形 {"name", "description", "inputSchema", "_meta"?}）。送るたびに、そのプログラムのツールの一覧を置き換える（空の配列で全部消す）。切れると消える。_meta の smabo/moves が true のツール（と書いていないツール）は体を動かすツールとして扱い、LLM の設定で体を動かすことを許したときだけ使える。1 度に 1 つだけ動き、止めるときは /tool/cancel が届く。smabo/timeout_s で結果を待つ秒数（既定 30）。結果は /tools/status |
+| `/tools/status` | `std_msgs/msg/String` | server | ext | /tools の結果（JSON {"accepted": [名前…], "rejected": [{"name", "reason"}]}）。reason は invalid（書き方が違う）・duplicate（同じ名前がもうある） |
 | `/vision/config` | `std_msgs/msg/String` | web, app | web, app, server, ext | 画像処理の設定（JSON） |
 | `/vision/detections` | `vision_msgs/msg/Detection2DArray` | app | web, ext | 画像処理の検出結果 |
 | `/vision/markers` | `std_msgs/msg/String` | app | web, ext | AR マーカー番号・QR の内容 |
