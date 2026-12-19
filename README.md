@@ -9,14 +9,6 @@
 
 smabo のリポジトリどうしの決めごとの正本です。ここだけを直し、各リポジトリの写しは `gen.py` で作ります。
 
-| ファイル | 中身 |
-|----------|------|
-| `protocol.json` | プロトコル番号、送信元 prefix、誰がどのトピックを送り・受け取るか、型、説明 |
-| `face_schema.json` | 表情の設定の形（smabo-app が配り、smabo-sim が同じものを真似る） |
-| `odometry_cases.json` | オドメトリのテストケース。smabo-app と smabo-ros（`odom_source:=ros`）の計算が同じ結果になることを、両方のテストで確かめる |
-| `TOPICS.md` | トピックの一覧表（生成） |
-| `gen.py` | 写しを作る・ずれを確かめる |
-
 正本（オレンジ）から、各リポジトリの写しを作ります。
 
 ```mermaid
@@ -32,6 +24,13 @@ flowchart LR
   class pj,gen here
 ```
 
+| ファイル | 中身 |
+|----------|------|
+| `protocol.json` | プロトコル番号、送信元 prefix、誰がどのトピックを送り・受け取るか、型、説明 |
+| `face_schema.json` | 表情の設定の形（smabo-app が配り、smabo-sim が同じものを真似る） |
+| `odometry_cases.json` | オドメトリのテストケース。smabo-app と smabo-ros（`odom_source:=ros`）の計算が同じ結果になることを、両方のテストで確かめる |
+| `TOPICS.md` | トピックの一覧表（生成） |
+| `gen.py` | 写しを作る・ずれを確かめる |
 
 ## 使い方
 
