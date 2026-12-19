@@ -7,14 +7,6 @@
 
 This is the single source of the agreements between the smabo repositories. Edit only this repository; `gen.py` writes each repository's copy.
 
-| File | Contents |
-|------|----------|
-| `protocol.json` | Protocol number, source prefixes, who sends and receives each topic, types, descriptions |
-| `face_schema.json` | The shape of the face settings (served by smabo-app, mirrored by smabo-sim) |
-| `odometry_cases.json` | Odometry test cases: the tests of smabo-app and smabo-ros (`odom_source:=ros`) check that both compute the same result |
-| `TOPICS.md` | Table of topics (generated) |
-| `gen.py` | Writes the copies and checks for drift |
-
 The copies in each repository are made from the source (orange).
 
 ```mermaid
@@ -30,6 +22,13 @@ flowchart LR
   class pj,gen here
 ```
 
+| File | Contents |
+|------|----------|
+| `protocol.json` | Protocol number, source prefixes, who sends and receives each topic, types, descriptions |
+| `face_schema.json` | The shape of the face settings (served by smabo-app, mirrored by smabo-sim) |
+| `odometry_cases.json` | Odometry test cases: the tests of smabo-app and smabo-ros (`odom_source:=ros`) check that both compute the same result |
+| `TOPICS.md` | Table of topics (generated) |
+| `gen.py` | Writes the copies and checks for drift |
 
 ## Usage
 
