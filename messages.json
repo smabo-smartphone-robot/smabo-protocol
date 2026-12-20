@@ -1,0 +1,297 @@
+{
+ "_comment": [
+  "The messages of smabo's own topics. gen.py writes them as ROS 2 .msg files (smabo_interfaces, in smabo-ros) and into TOPICS.md.",
+  "On the wire, msg is this object as JSON: {\"op\": \"publish\", \"topic\": \"/web/speech/say\", \"msg\": {\"id\": \"1\", \"text\": \"hi\"}}.",
+  "A field may be left out: it then has its default (0, false, an empty string or list, or the one written here). uint8[] is a base64 string.",
+  "Each field: [type, name, what it is]; \"name value\" gives a default."
+ ],
+ "CommandResult": {
+  "doc": "What became of a command (/speech/say/result, /robot_face/expression/result).",
+  "fields": [
+   ["string", "id", "the command's"],
+   ["string", "status", "accepted (working on it) | succeeded | aborted | rejected (nothing was done)"],
+   ["string", "reason", "why it was aborted or rejected"]
+  ]
+ },
+ "SayCommand": {
+  "doc": "Read text aloud (/speech/say). Answered on /speech/say/result.",
+  "fields": [
+   ["string", "id", "any string not used before"],
+   ["string", "text", ""]
+  ]
+ },
+ "ExpressionCommand": {
+  "doc": "Show a face by name (/robot_face/expression). Answered on /robot_face/expression/result.",
+  "fields": [
+   ["string", "id", "any string not used before"],
+   ["string", "name", "case does not matter"]
+  ]
+ },
+ "SpeechAudio": {
+  "doc": "What was said to smabo, recorded by the phone (/speech/audio).",
+  "fields": [
+   ["string", "id", "set: the text is asked for; answer on /speech_to_text with the same id. empty: only sent out, no answer is needed"],
+   ["uint8[]", "data", "a WAV file (16 kHz, mono)"]
+  ]
+ },
+ "SpeechText": {
+  "doc": "Recognized speech (/speech_to_text).",
+  "fields": [
+   ["string", "id", "the id of the /speech/audio it answers; empty: only tells what was heard"],
+   ["string", "text", "what was said (empty: nothing was heard)"],
+   ["string", "error", "why recognizing failed (empty: it did not fail)"]
+  ]
+ },
+ "LlmPrompt": {
+  "doc": "Text said to the LLM without a voice (/llm/prompt). Answered on /llm/response.",
+  "fields": [
+   ["string", "id", "the same id is not answered twice; empty: every message is answered"],
+   ["string", "text", ""]
+  ]
+ },
+ "LlmResponse": {
+  "doc": "What the LLM answered (/llm/response).",
+  "fields": [
+   ["string", "id", "the /llm/prompt's, to the program that asked; spoken input gets one from the server"],
+   ["string", "prompt", "what it answers"],
+   ["string", "via", "speech | text"],
+   ["string", "text", "the answer"],
+   ["bool", "ok", ""],
+   ["string", "error", "why it failed, when ok is false"]
+  ]
+ },
+ "Tool": {
+  "doc": "A tool for the LLM: an MCP tool definition as a message.",
+  "fields": [
+   ["string", "name", "1-64 letters, digits, _ . -"],
+   ["string", "description", "for the LLM: what it does, and when to use it"],
+   ["string", "input_schema", "JSON Schema of the arguments, as JSON text (empty: it takes none)"],
+   ["bool", "moves true", "it moves the robot: only when the server's settings allow it, one at a time"],
+   ["float64", "timeout_s", "how long to wait for its result (0: 30 s)"]
+  ]
+ },
+ "ToolList": {
+  "doc": "All the tools of a program (/tools/list): replaces the list it sent before. Answered on /tools/status.",
+  "fields": [
+   ["string", "id", "comes back on /tools/status"],
+   ["smabo_interfaces/Tool[]", "tools", ""]
+  ]
+ },
+ "ToolRejection": {
+  "doc": "A tool that was not taken.",
+  "fields": [
+   ["string", "name", ""],
+   ["string", "reason", "invalid: ... | duplicate"]
+  ]
+ },
+ "ToolListStatus": {
+  "doc": "Which tools of /tools/list were taken (/tools/status).",
+  "fields": [
+   ["string", "id", "the list's"],
+   ["string[]", "accepted", "their names"],
+   ["smabo_interfaces/ToolRejection[]", "rejected", ""]
+  ]
+ },
+ "ToolCall": {
+  "doc": "The LLM calls a tool (/tools/call). Answer on /tools/result.",
+  "fields": [
+   ["string", "id", ""],
+   ["string", "name", ""],
+   ["string", "args", "JSON text: an object that fits the tool's input_schema"]
+  ]
+ },
+ "ToolCancel": {
+  "doc": "End a call at once (/tools/cancel). Its result is no longer waited for.",
+  "fields": [
+   ["string", "id", "the /tools/call's"],
+   ["string", "reason", "stopped | timeout | browser_took_over ..."]
+  ]
+ },
+ "ToolResult": {
+  "doc": "What a tool gave (/tools/result).",
+  "fields": [
+   ["string", "id", "the /tools/call's"],
+   ["string", "status", "succeeded | aborted | rejected"],
+   ["string", "reason", "why it was aborted or rejected"],
+   ["string", "content", "text for the LLM"]
+  ]
+ },
+ "OdomCovariance": {
+  "doc": "How sure the odometry is (variances; 0: not told, 0.001 is used).",
+  "fields": [
+   ["float64", "pose_xx", ""],
+   ["float64", "pose_yy", ""],
+   ["float64", "pose_aa", ""],
+   ["float64", "twist_vv", ""],
+   ["float64", "twist_ww", ""]
+  ]
+ },
+ "MobileRobotInfo": {
+  "doc": "How the robot drives (/mobile_robot_info). m, rad, s; 0 or empty: not known.",
+  "fields": [
+   ["bool", "enabled", "it takes /cmd_vel now"],
+   ["bool", "measured", "how far it really moved is measured (/wheel_vels or its own /odom)"],
+   ["float64", "max_linear", "m/s"],
+   ["float64", "max_angular", "rad/s"],
+   ["float64", "wheel_separation", "for a left and a right wheel"],
+   ["float64", "wheel_radius", ""],
+   ["string", "odom_frame", "the frames of the /odom made from /wheel_vels"],
+   ["string", "base_frame", ""],
+   ["smabo_interfaces/OdomCovariance", "covariance", ""],
+   ["float64", "front", "from base_link to the robot's edge on each side; all four or none"],
+   ["float64", "back", ""],
+   ["float64", "left", ""],
+   ["float64", "right", ""]
+  ]
+ },
+ "Joint": {
+  "doc": "A joint of the robot. rad (prismatic: m), as in /joint_trajectory and /joint_states.",
+  "fields": [
+   ["string", "name", ""],
+   ["string", "type", "revolute | prismatic (empty: revolute)"],
+   ["float64", "min", ""],
+   ["float64", "max", ""],
+   ["bool", "has_home", ""],
+   ["float64", "home", "where it goes to rest"],
+   ["bool", "has_last", ""],
+   ["float64", "last", "where it was last"],
+   ["float64", "max_speed", "per second (0: not known)"],
+   ["bool", "enabled true", "powered; false: limp, it does not move"],
+   ["bool", "reads_position", "/joint_states has where it really is (false: where it was told to go)"]
+  ]
+ },
+ "ArmStep": {
+  "doc": "One step from base_link to the arm's tip, as a joint of a URDF.",
+  "fields": [
+   ["float64[3]", "xyz", "m"],
+   ["float64[3]", "rpy", "rad"],
+   ["string", "joint", "empty: fixed"],
+   ["float64[3]", "axis", "what the joint turns about (all 0: z)"]
+  ]
+ },
+ "Box": {
+  "doc": "A box, by two corners seen from base_link (m).",
+  "fields": [
+   ["float64[3]", "min", ""],
+   ["float64[3]", "max", ""]
+  ]
+ },
+ "Arm": {
+  "doc": "The shape of an arm: lets the server work out where its tip is.",
+  "fields": [
+   ["string", "name", ""],
+   ["smabo_interfaces/ArmStep[]", "steps", "from base_link to the tip"],
+   ["string", "gripper_joint", "empty: no gripper"],
+   ["float64", "gripper_open", "that joint's position"],
+   ["float64", "gripper_closed", ""],
+   ["smabo_interfaces/Box[]", "keep_out", "where the arm must not go"]
+  ]
+ },
+ "JointInfo": {
+  "doc": "The robot's joints (/joint_info).",
+  "fields": [
+   ["bool", "enabled true", "they take /joint_trajectory now"],
+   ["smabo_interfaces/Joint[]", "joints", ""],
+   ["smabo_interfaces/Arm[]", "arms", "how they are put together, when it is known"]
+  ]
+ },
+ "Sensor": {
+  "doc": "Where a distance sensor sits, seen from base_link.",
+  "fields": [
+   ["string", "name", "the header.frame_id of its /range or /scan"],
+   ["float64", "x", "m, forward"],
+   ["float64", "y", "m, left"],
+   ["float64", "yaw", "rad, left positive"]
+  ]
+ },
+ "SensorInfo": {
+  "doc": "The robot's distance sensors (/sensor_info).",
+  "fields": [
+   ["smabo_interfaces/Sensor[]", "sensors", ""]
+  ]
+ },
+ "Markers": {
+  "doc": "What the camera reads now (/vision/markers).",
+  "fields": [
+   ["string[]", "values", "AR marker numbers and QR texts"]
+  ]
+ },
+ "CameraSnapshot": {
+  "doc": "Take one photo (/camera/snapshot). Answered on /camera/snapshot/result.",
+  "fields": [
+   ["string", "id", ""]
+  ]
+ },
+ "CameraSnapshotResult": {
+  "doc": "The photo (/camera/snapshot/result).",
+  "fields": [
+   ["string", "id", "the request's"],
+   ["string", "status", "succeeded | aborted | rejected"],
+   ["string", "reason", "camera_off ..."],
+   ["string", "mime", "image/jpeg"],
+   ["uint8[]", "data", "the image file"]
+  ]
+ },
+ "CameraPreview": {
+  "doc": "Start or stop the camera preview (/webrtc/preview).",
+  "fields": [
+   ["bool", "enabled", ""],
+   ["string", "peer", "the browser's id"]
+  ]
+ },
+ "SessionDescription": {
+  "doc": "WebRTC offer or answer (/webrtc/offer, /webrtc/answer, /webrtc/preview/offer, /webrtc/preview/answer).",
+  "fields": [
+   ["string", "type", "offer | answer"],
+   ["string", "sdp", "as WebRTC gives it"],
+   ["string", "peer", "the browser's id (/webrtc/preview/offer, /webrtc/preview/answer)"]
+  ]
+ },
+ "IceCandidate": {
+  "doc": "WebRTC network address to try (/webrtc/ice_candidate, /webrtc/preview/ice_candidate).",
+  "fields": [
+   ["string", "candidate", "as WebRTC gives it"],
+   ["string", "sdp_mid", ""],
+   ["int32", "sdp_mline_index", ""],
+   ["string", "peer", "the browser's id (/webrtc/preview/ice_candidate)"]
+  ]
+ },
+ "Hello": {
+  "doc": "Who a client is (/hello): once per connection.",
+  "fields": [
+   ["int32", "protocol", "the protocol number it speaks"],
+   ["string", "client", "its name"],
+   ["string", "version", ""],
+   ["string", "program", "the same in a program's two connections, /ext and /esp32"]
+  ]
+ },
+ "ExternalProgram": {
+  "doc": "A program outside the phone, connected to the server.",
+  "fields": [
+   ["string", "addr", "where it connects from"],
+   ["string", "client", "from its /hello"],
+   ["string", "version", ""],
+   ["float64", "since", "UNIX time, s"]
+  ]
+ },
+ "ServerInfo": {
+  "doc": "The server (/server/info).",
+  "fields": [
+   ["int32", "protocol", "the protocol number it speaks"],
+   ["string", "server", "its name"],
+   ["string", "version", ""],
+   ["bool", "in_app", "it runs in smabo-app"],
+   ["bool", "ext", "a program outside the phone is connected"],
+   ["smabo_interfaces/ExternalProgram[]", "exts", ""]
+  ]
+ },
+ "WheelVels": {
+  "doc": "How fast the left and the right wheel turn (/wheel_vels). The server works out /odom from it.",
+  "fields": [
+   ["std_msgs/Header", "header", ""],
+   ["float64", "left", "m/s"],
+   ["float64", "right", "m/s"],
+   ["float64", "dt", "s, since the one before"]
+  ]
+ }
+}
