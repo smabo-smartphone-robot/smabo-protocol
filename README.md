@@ -106,7 +106,7 @@ python3 gen.py --check   # ずれていれば一覧を出して終了コード 1
 | トピック | 内容 |
 |---|---|
 | `/scan` | LiDAR の 1 周（`sensor_msgs/LaserScan`） |
-| `/range` | 距離センサー 1 つの値（`sensor_msgs/Range`）。`header.frame_id` がセンサーの名前。`max_range` 以上は「何もない」、0 は「当たっている」 |
+| `/range` | 距離センサー 1 つの値（`sensor_msgs/Range`）。`header.frame_id` がセンサーの名前。`null` か `max_range` 以上は「何もない」（ROS 2 では `+Inf`）、0 は「当たっている」 |
 | `/sensor_info` | センサーの取り付け位置。項目は [TOPICS.md](TOPICS.md) |
 
 - `/sensor_info` は、サーバーが ESP32 の `/config`（`sensors` と `lidar`）から作る。ESP32 にセンサーを足す方法は、[smabo-esp32 の README](https://github.com/smabo-smartphone-robot/smabo-esp32#センサーを足す)

@@ -104,7 +104,7 @@ The server's LLM tool `move` stops before obstacles from the readings of anythin
 | Topic | Contents |
 |---|---|
 | `/scan` | One turn of a LiDAR (`sensor_msgs/LaserScan`) |
-| `/range` | One distance sensor's reading (`sensor_msgs/Range`). `header.frame_id` is the sensor's name. `max_range` or more means nothing is there; 0 means touched |
+| `/range` | One distance sensor's reading (`sensor_msgs/Range`). `header.frame_id` is the sensor's name. `null`, or `max_range` or more, means nothing is there (`+Inf` in ROS 2); 0 means touched |
 | `/sensor_info` | Where the sensors sit; the fields are in [TOPICS.md](TOPICS.md) |
 
 - The server makes `/sensor_info` from the ESP32's `/config` (`sensors` and `lidar`). To add a sensor to the ESP32, see [smabo-esp32's README](https://github.com/smabo-smartphone-robot/smabo-esp32/blob/main/README_en.md#adding-a-sensor)
