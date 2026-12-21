@@ -1,7 +1,7 @@
 {
  "_comment": [
   "The messages of smabo's own topics. gen.py writes them as ROS 2 .msg files (smabo_interfaces, in smabo-ros) and into TOPICS.md.",
-  "On the wire, msg is this object as JSON: {\"op\": \"publish\", \"topic\": \"/web/speech/say\", \"msg\": {\"id\": \"1\", \"text\": \"hi\"}}.",
+  "On the wire, msg is this object as JSON: {\"op\": \"publish\", \"topic\": \"/speech/say\", \"msg\": {\"id\": \"1\", \"text\": \"hi\"}}.",
   "A field may be left out: it then has its default (0, false, an empty string or list, or the one written here). uint8[] is a base64 string.",
   "Each field: [type, name, what it is]; \"name value\" gives a default."
  ],
@@ -262,7 +262,7 @@
    ["int32", "protocol", "the protocol number it speaks"],
    ["string", "client", "its name"],
    ["string", "version", ""],
-   ["string", "program", "the same in a program's two connections, /ext and /esp32"]
+   ["string", "program", "the same in a program's two connections, ext and esp32"]
   ]
  },
  "ExternalProgram": {

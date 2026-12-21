@@ -44,7 +44,6 @@ MESSAGES = {k: v for k, v in json.loads((HERE / "messages.json").read_text(encod
 FACE_SCHEMA = (HERE / "face_schema.json").read_text(encoding="utf-8")
 ODOMETRY_CASES = (HERE / "odometry_cases.json").read_text(encoding="utf-8")
 TYPES: dict[str, str] = P["types"]
-OBSERVED_PREFIX = "/observed"   # where the extension receives copies of web's and app's commands
 
 
 def check_types() -> None:
@@ -89,17 +88,18 @@ def py_dict(rows: list[tuple[str, str]], indent: str) -> str:
     return "".join(f'{indent}{(chr(34) + t + chr(34) + ":").ljust(w)} "{ty}",\n' for t, ty in rows)
 
 
-def py_tuple(rows: list[tuple[str, str]], prefix: str = "") -> str:
-    w = max((len(prefix + t) for t, _ in rows), default=0) + 3
-    return "".join(f'    ({(chr(34) + prefix + t + chr(34) + ",").ljust(w)} "{ty}"),\n' for t, ty in rows)
+def py_tuple(rows: list[tuple[str, str]]) -> str:
+    w = max((len(t) for t, _ in rows), default=0) + 3
+    return "".join(f'    ({(chr(34) + t + chr(34) + ",").ljust(w)} "{ty}"),\n' for t, ty in rows)
 
 
 # ── Python tables (smabo-ros) ───────────────────────────────────────────────
 def py_tables() -> str:
     """Every role's tables, plus what the server makes or uses itself."""
     out = [f'PROTOCOL_VERSION = {P["protocol"]}\n\n',
-           "SOURCE_PREFIXES: dict[str, str] = {\n",
-           *(f'    "{r}": "{p}",\n' for r, p in P["source_prefixes"].items()), "}\n\n"]
+           "# The WebSocket path each role connects to (ws://<server>:9090<path>)\n",
+           "ENDPOINTS: dict[str, str] = {\n",
+           *(f'    "{r}": "{p}",\n' for r, p in P["endpoints"].items()), "}\n\n"]
     for kind in ("publish", "subscribe"):
         out.append(f"{kind.upper()}: dict[str, dict[str, str]] = {{\n")
         for role in P[kind]:
@@ -116,14 +116,10 @@ def ros_bridge() -> str:
     ext = P["extension"]
     out = [f'"""{HEADER}\n\nThe protocol tables for smabo-ros: smabo_ros_bridge (the server, smabo-app <-> ROS 2),\n'
            'EXTENSION_* are what the bridge, as a program\n'
-           'outside the phone, sends to and receives from the server, with the "/ext" prefix.\n"""\n\n',
+           'outside the phone, sends to and receives from the server on its ext connection.\n"""\n\n',
            py_tables(), "\n",
-           f'EXTENSION_PREFIX = "{ext["prefix"]}"\n\n',
            "EXTENSION_PUBLISH: dict[str, str] = {\n", py_dict([(t, TYPES[t]) for t in ext["publish"]], "    "), "}\n\n",
            "EXTENSION_SUBSCRIBE: dict[str, str] = {\n", py_dict([(t, TYPES[t]) for t in ext["subscribe"]], "    "), "}\n\n",
-           f'OBSERVED_PREFIX = "{OBSERVED_PREFIX}"\n\n',
-           "# Commands web / app send, copied to the extension as /observed/<sender><topic> (read only)\n",
-           "EXTENSION_OBSERVE: dict[str, str] = {\n", py_dict([(t, TYPES[t]) for t in ext["observe"]], "    "), "}\n\n",
            "# Commands with a result: name -> handler role, goal and result topics, goal arguments\n",
            "COMMANDS: dict[str, dict] = {\n",
            *(f'    "{n}": {{"handler": "{c["handler"]}", "goal": "{c["goal"]}", "result": "{c["result"]}", '
@@ -140,8 +136,9 @@ def web() -> str:
     return (f"// {HEADER}\n"
             "// smabo-web's side of the protocol (the server: smabo-app).\n\n"
             f"export const PROTOCOL_VERSION = {P['protocol']};\n"
-            f"export const SOURCE_PREFIX = '{P['source_prefixes']['web']}';\n\n"
-            "/** Canonical topics published over the server socket (sent as /web<topic>). */\n"
+            f"/** The WebSocket path smabo-web connects to: the server knows the role from it. */\n"
+            f"export const ENDPOINT = '{P['endpoints']['web']}';\n\n"
+            "/** Topics published over the server socket. */\n"
             f"export const PUBLISH: Record<string, string> = {{\n{ts(table('web', 'publish'))}}};\n\n"
             "/** Canonical topics read from the server. */\n"
             f"export const SUBSCRIBE: Record<string, string> = {{\n{ts(table('web', 'subscribe'))}}};\n")
@@ -155,8 +152,9 @@ def app() -> str:
             "/// smabo-app's side of the protocol (see ros_compat.dart).\n"
             "class ProtocolTables {\n"
             f"  static const version = {P['protocol']};\n"
-            f"  static const sourcePrefix = '{P['source_prefixes']['app']}';\n\n"
-            "  /// Canonical topics the app publishes (sent as `/app<topic>`), with types.\n"
+            "  /// The WebSocket path the app connects to: the server knows the role from it.\n"
+            f"  static const endpoint = '{P['endpoints']['app']}';\n\n"
+            "  /// Topics the app publishes, with types.\n"
             f"  static const publish = <String, String>{{\n{dart(table('app', 'publish'))}  }};\n\n"
             "  /// Canonical topics the app reads, with types.\n"
             f"  static const subscribe = <String, String>{{\n{dart(table('app', 'subscribe'))}  }};\n"
@@ -166,7 +164,7 @@ def app() -> str:
 def hub() -> str:
     """The server's (smabo_hub's) tables: every role's, plus the extension's (a program outside the phone)."""
     ext = P["extension"]
-    roles = {r: (P["publish"][r], P["subscribe"][r]) for r in P["source_prefixes"]}
+    roles = {r: (P["publish"][r], P["subscribe"][r]) for r in P["endpoints"] if r != "ext"}
     roles["ext"] = (ext["publish"], ext["subscribe"])
 
     def topics(ts):
@@ -174,33 +172,30 @@ def hub() -> str:
 
     def tset(name, ts, doc):
         return f"  /// {doc}\n  static const {name} = <String>{{\n{''.join(f'    {chr(39)}{t}{chr(39)},{chr(10)}' for t in ts)}  }};\n\n"
-    prefixes = {**P["source_prefixes"], "ext": ext["prefix"]}
     return (f"// {HEADER}\n\n"
             "/// The server's view of the protocol: who publishes and reads what.\n"
             "class HubTables {\n"
             f"  static const version = {P['protocol']};\n\n"
-            "  /// Source prefix of each role (`ext` = a program outside the phone, e.g. smabo-ros).\n"
-            "  static const prefixes = <String, String>{\n"
-            + "".join(f"    '{r}': '{p}',\n" for r, p in prefixes.items()) + "  };\n\n"
+            "  /// The WebSocket path of each role (`ext` = a program outside the phone, e.g. smabo-ros):\n"
+            "  /// a client connects to `ws://<server>:9090<path>`, and the path is its role.\n"
+            "  static const endpoints = <String, String>{\n"
+            + "".join(f"    '{r}': '{p}',\n" for r, p in P["endpoints"].items()) + "  };\n\n"
             "  /// Canonical topics each role publishes.\n"
             "  static const publish = <String, Set<String>>{\n"
             + "".join(f"    '{r}': {{\n{topics(pub)}    }},\n" for r, (pub, _) in roles.items()) + "  };\n\n"
             "  /// Canonical topics each role reads.\n"
             "  static const subscribe = <String, Set<String>>{\n"
             + "".join(f"    '{r}': {{\n{topics(sub)}    }},\n" for r, (_, sub) in roles.items()) + "  };\n\n"
-            + tset("appTopics", P["app_topics"], "/web and /ext topics delivered to smabo-app (not the ESP32).")
-            + tset("observe", ext["observe"], f"Commands from web and app also copied to the extension, as `{OBSERVED_PREFIX}/<role><topic>` (read only).")
-            + f"  static const observedPrefix = '{OBSERVED_PREFIX}';\n"
-            "}\n")
+            + tset("appTopics", P["app_topics"], "web and ext topics delivered to smabo-app (not the ESP32).")
+            + "}\n")
 
 
 # ── smabo-esp32 / smabo-sim ────────────────────────────────────────────────
 def esp32() -> str:
-    pre = P["source_prefixes"]["esp32"]
     return (f'"""{HEADER}\n\nImported by server_link.py."""\n\n'
             f"PROTOCOL_VERSION = {P['protocol']}\n"
-            f'SOURCE_PREFIX = "{pre}"\n\n'
-            f"ADVERTISE = (\n{py_tuple(table('esp32', 'publish'), pre)})\n"
+            f'ENDPOINT = "{P["endpoints"]["esp32"]}"   # the WebSocket path: the server knows the role from it\n\n'
+            f"ADVERTISE = (\n{py_tuple(table('esp32', 'publish'))})\n"
             f"SUBSCRIBE = (\n{py_tuple(table('esp32', 'subscribe'))})\n")
 
 
@@ -208,9 +203,8 @@ def sim() -> str:
     out = [f'"""{HEADER}\n\nImported by smabo_sim/protocol.py."""\n\n',
            f"PROTOCOL_VERSION = {P['protocol']}\n"]
     for role, name in (("esp32", "ESP32"), ("app", "APP")):
-        pre = P["source_prefixes"][role]
-        out.append(f'\n{name}_PREFIX = "{pre}"\n'
-                   f"{name}_ADVERTISE = (\n{py_tuple(table(role, 'publish'), pre)})\n"
+        out.append(f'\n{name}_ENDPOINT = "{P["endpoints"][role]}"\n'
+                   f"{name}_ADVERTISE = (\n{py_tuple(table(role, 'publish'))})\n"
                    f"{name}_SUBSCRIBE = (\n{py_tuple(table(role, 'subscribe'))})\n")
     return "".join(out)
 
@@ -226,7 +220,7 @@ def commands_md() -> str:
 
 # ── people ─────────────────────────────────────────────────────────────────
 def topics_md() -> str:
-    roles = list(P["source_prefixes"])
+    roles = [r for r in P["endpoints"] if r != "ext"]
     ext = P["extension"]
     rows = []
     for t, ty in TYPES.items():
@@ -234,16 +228,15 @@ def topics_md() -> str:
         readers = [r for r in roles if t in P["subscribe"][r]] + (["server"] if t in P["to_server"] else [])
         senders += ["ext"] if t in ext["publish"] else []
         readers += ["ext"] if t in ext["subscribe"] else []
-        readers += [f"ext（写し {OBSERVED_PREFIX}/…）"] if t in ext["observe"] else []
         rows.append(f"| `{t}` | `{ty}` | {', '.join(senders) or '-'} | {', '.join(readers) or '-'} "
                     f"| {P['notes'].get(t, '')} |")
-    prefixes = ", ".join(f"{r} `{p}`" for r, p in P["source_prefixes"].items())
+    endpoints = ", ".join(f"{r} `{p}`" for r, p in P["endpoints"].items())
     return (f"<!-- {HEADER} -->\n\n# smabo のトピック表（プロトコル {P['protocol']}）\n\n"
-            f"送るときは送信元 prefix（{prefixes}）を付け、サーバー（smabo-app）が外して正式名で配ります。\n"
+            f"各クライアントは、自分の役割のパス（{endpoints}）で `ws://<スマホ>:9090<パス>` につなぎます。サーバー（smabo-app）は、つないだパスで送り手を見分けます。トピック名は、送るときも受け取るときも同じです。\n"
             "「server」は、サーバー自身が作って送る（/odom、/server/info）、または受け取って使うトピックです。\n"
-            f"「ext」は、サーバーにつなぐ外部のプログラム（PC などで動くもの。例: smabo-ros）です（prefix `{ext['prefix']}`）。"
+            f"「ext」は、サーバーにつなぐ外部のプログラム（PC などで動くもの。例: smabo-ros）です。"
             "外部のプログラムがつながっていないとき、ext だけが受け取るトピックは捨てられます。\n"
-            f"「ext（写し）」は、web や app が送った指令の写しが、外部のプログラムに `{OBSERVED_PREFIX}/<送り手><トピック>`（例: `{OBSERVED_PREFIX}/web/cmd_vel`）として届くものです（見るだけ）。\n\n"
+            "「受け取る」は、その役割が読んでよいトピックです。読むには、つないだあとに `subscribe` で申し込みます。申し込んだ相手にだけ届き、自分が送ったものは自分には戻りません。\n\n"
             + commands_md() +
             "| トピック | 型 | 送る | 受け取る | 説明 |\n|---|---|---|---|---|\n"
             + "\n".join(rows) + "\n" + messages_md())
