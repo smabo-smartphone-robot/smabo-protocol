@@ -1,9 +1,10 @@
 {
-  "protocol": 4,
-  "source_prefixes": {
+  "protocol": 5,
+  "endpoints": {
     "web": "/web",
     "app": "/app",
-    "esp32": "/esp32"
+    "esp32": "/esp32",
+    "ext": "/ext"
   },
   "types": {
     "/mobile_robot_info": "smabo_interfaces/msg/MobileRobotInfo",
@@ -147,7 +148,6 @@
     ]
   },
   "extension": {
-    "prefix": "/ext",
     "publish": [
       "/cmd_vel",
       "/joint_trajectory",
@@ -162,6 +162,11 @@
       "/llm/prompt"
     ],
     "subscribe": [
+      "/cmd_vel",
+      "/joint_trajectory",
+      "/robot_face/expression",
+      "/robot_face/look_at",
+      "/speech/say",
       "/odom",
       "/wheel_vels",
       "/joint_states",
@@ -189,14 +194,7 @@
       "/tools/status",
       "/llm/response"
     ],
-    "note": "外部のプログラム（PC などで動くもの。例: smabo-ros の smabo_ros_bridge）が、サーバー（smabo-app）にクライアントとしてつなぐときの表。画像処理と音声認識はスマホ（smabo-app）が行い、その結果や、選ばれていれば映像・音声データを外部に渡す。表にないトピックも /ext を付けて送れば web へ中継する。observe のトピックは、web や app が送った指令の写しで、外部のプログラムには /observed/<送り手>/<トピック>（例: /observed/web/cmd_vel）として届く（見るだけ。ROS 側でも同じ名前）",
-    "observe": [
-      "/cmd_vel",
-      "/joint_trajectory",
-      "/robot_face/expression",
-      "/robot_face/look_at",
-      "/speech/say"
-    ]
+    "note": "外部のプログラム（PC などで動くもの。例: smabo-ros の smabo_ros_bridge）が、サーバー（smabo-app）にクライアントとしてつなぐときの表。画像処理と音声認識はスマホ（smabo-app）が行い、その結果や、選ばれていれば映像・音声データを外部に渡す。/cmd_vel・/joint_trajectory・/robot_face/expression・/robot_face/look_at・/speech/say は、ロボットや顔に送られた指令（誰が送ったものでも）を、読むだけのために受け取れる（自分が送ったものは戻らない）"
   },
   "app_topics": [
     "/robot_face/expression",
@@ -240,7 +238,7 @@
     "/llm/response"
   ],
   "notes": {
-    "/mobile_robot_info": "走行の情報（今走れるか・動いた量を測れるか・速さの上限・車輪の間隔と半径・車体の大きさ）。走らせる側（LLM のツール・オドメトリの計算・smabo-web・smabo-ros）は、ESP32 の設定ではなくこれを読む。front・back・left・right は障害物の手前で止まるために使う（なければ smabo の大きさ）。サーバーが ESP32 の /config から作り、変わったときと、相手がつながったときに送る。走らせる機器が自分の情報を /esp32/mobile_robot_info として送れば、そちらを使う",
+    "/mobile_robot_info": "走行の情報（今走れるか・動いた量を測れるか・速さの上限・車輪の間隔と半径・車体の大きさ）。走らせる側（LLM のツール・オドメトリの計算・smabo-web・smabo-ros）は、ESP32 の設定ではなくこれを読む。front・back・left・right は障害物の手前で止まるために使う（なければ smabo の大きさ）。サーバーが ESP32 の /config から作り、変わったときと、相手がつながったときに送る。走らせる機器が自分の情報を esp32 の接続で /mobile_robot_info として送れば、そちらを使う",
     "/camera/snapshot": "スマホのカメラの写真を 1 枚求める。サーバーの LLM のツール look が使う。結果は /camera/snapshot/result に同じ id で返る",
     "/camera/snapshot/result": "/camera/snapshot の結果。status は succeeded（data は長い辺が 768 px までの JPEG）・rejected（reason: camera_off）・aborted。サーバーが受け取り、web にも外部のプログラムにも渡さない",
     "/cmd_vel": "走行指令（速度と角速度）",
@@ -249,21 +247,21 @@
     "/robot_face/expression": "表情の切り替え。結果は /robot_face/expression/result に同じ id で返る",
     "/robot_face/expression/result": "/robot_face/expression の結果。status は succeeded・rejected（reason: unknown_name・empty）",
     "/gps/fix": "スマホの GPS",
-    "/hello": "クライアントのプロトコル番号と版。接続のたびに 1 回。1 つの外部のプログラムが /ext と /esp32 の 2 つの接続を使うときは、両方に同じ program（重ならない文字列）を付ける。すると、機器として送ったデータは、自分の /ext の接続には戻らない",
+    "/hello": "クライアントのプロトコル番号と版。接続のたびに 1 回。1 つの外部のプログラムが ext と esp32 の 2 つの接続を使うときは、両方に同じ program（重ならない文字列）を付ける。すると、機器として送ったデータは、自分の ext の接続には戻らない",
     "/imu/data": "スマホの IMU",
     "/joint_states": "サーボの角度",
-    "/joint_info": "関節の一覧と、わかるときはアームの形。関節を動かす側（LLM のツール・smabo-web・smabo-ros など）は、ESP32 の設定ではなくこれを読む。arms があると、サーバーが手先の位置を計算し、LLM が手先を動かせる。サーバーが ESP32 の /config から作り、変わったときと、相手がつながったときに送る。関節を動かす機器が自分の一覧を /esp32/joint_info として送れば、そちらを使う",
+    "/joint_info": "関節の一覧と、わかるときはアームの形。関節を動かす側（LLM のツール・smabo-web・smabo-ros など）は、ESP32 の設定ではなくこれを読む。arms があると、サーバーが手先の位置を計算し、LLM が手先を動かせる。サーバーが ESP32 の /config から作り、変わったときと、相手がつながったときに送る。関節を動かす機器が自分の一覧を esp32 の接続で /joint_info として送れば、そちらを使う",
     "/llm/prompt": "LLM の会話ホストに、声を通さずに文字で話しかける。返事は /llm/response に同じ id で返る。同じプログラムからの同じ id は、返事をしてから 60 秒後まで処理しない（返事が済んでいれば同じ返事をもう一度送る）。もう一度頼むときは新しい id にする（失敗の返事も同じ扱い。id は重ならない文字列（UUID など）にする）。id がなければ毎回処理する。声で話すかは会話ホストの設定どおり（話す）",
     "/llm/response": "会話ホストの答え。1 回の話しかけごとに 1 つ。id は /llm/prompt のもので、頼んだプログラムにだけ付けて送る（声のときはサーバーが付け、全員に送る）。text は返事の文（ツールを使ったあとの文も含めてつなげたもの）",
     "/robot_face/look_at": "目で追う先",
-    "/odom": "車輪の速度から積分した自己位置。走らせる機器が自分で計算した位置を /esp32/odom として送れば、サーバーは計算せずに、それを配る",
+    "/odom": "車輪の速度から積分した自己位置。走らせる機器が自分で計算した位置を esp32 の接続で /odom として送れば、サーバーは計算せずに、それを配る",
     "/phone/config": "スマホの設定の全体（JSON）。変わったとき",
     "/phone/config_url": "スマホの設定 REST API の場所。5 秒ごと",
     "/ping": "WebSocket の往復確認（web → ESP32）",
     "/pong": "/ping の応答（ESP32 → web）",
     "/range": "距離センサー 1 つの値。header.frame_id はセンサーの名前（/sensor_info の name）、range は m。null か max_range 以上は「何もない」、0 は「当たっている」（バンパーや、床がないことを知らせる段差センサーもこの形で送れる）。種類によらず、サーバーが障害物の手前で止まるために使う。1 秒に 5 回以上送る",
     "/scan": "LiDAR の距離。反射のない方向は null（ROS 2 では +Inf）。サーバーは web にもそのまま送る（Sensors タブの点群表示用）。サーバーは障害物の手前で止まるためにも使う",
-    "/sensor_info": "距離を測るセンサーの取り付け位置。サーバーが ESP32 の /config の sensors と lidar から作り、変わったときと、相手がつながったときに送る。センサーを持つ機器が自分の一覧を /esp32/sensor_info として送れば、そちらを使う",
+    "/sensor_info": "距離を測るセンサーの取り付け位置。サーバーが ESP32 の /config の sensors と lidar から作り、変わったときと、相手がつながったときに送る。センサーを持つ機器が自分の一覧を esp32 の接続で /sensor_info として送れば、そちらを使う",
     "/server/info": "サーバー（smabo-app）のプロトコル番号と版、つながっている外部のプログラムの有無と一覧。接続時と /hello の後、外部のプログラムがつながった・切れたとき",
     "/joint_trajectory": "サーボの軌道",
     "/speech/audio": "録音した音声（WAV）。スマホで「音声データを外部に送る」を選んだとき、または音声認識をする場所に「機能拡張に送る」を選んだとき。id が付いているものは音声認識の依頼で、外部のプログラムは文字にして同じ id で /speech_to_text に返す",
