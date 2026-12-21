@@ -61,8 +61,10 @@ Where the copies go:
 ## Commands with a result, and the commands programs outside the phone read
 
 - `commands`: commands that answer (`say` on `/speech/say`, `expression` on `/robot_face/expression`). Send an id and the arguments on the command topic; the handler answers on the result topic with a `CommandResult` (id, status, reason) and the same id. Status follows ROS 2 actions: accepted, succeeded, aborted, rejected. A command without an id is not taken
-- The list of outside programs: the server sends `exts` in `/server/info`, the outside programs connected (address, the name and version from their `/hello`, and when they connected). What runs inside an outside program (whether it uses ROS, and so on) is not part of this protocol
-- Reading commands: a program outside the phone may also `subscribe` to the commands to the robot and the app (`/cmd_vel`, `/joint_trajectory`, `/robot_face/expression`, `/robot_face/look_at`, `/speech/say`) under the same names. It gets them whoever sent them, but not its own
+- The list of outside programs: the server sends `exts` in `/server/info`, the outside programs connected (the name in its path, address, the name and version from their `/hello`, when they connected, and the topics they sent and read). What runs inside an outside program (whether it uses ROS, and so on) is not part of this protocol
+- An outside program connects to `ws://<phone>:9090/<name>` (smabo-ros: `/ros`). Any name will do, with nothing to set up (letters, digits, `-` and `_`, up to 32; not `web`, `app` or `esp32`). It may send any topic and gets those it subscribes to, topics of its own too. What only the server says (`/server/info`, `/joint_info` …) cannot be sent, and the photos (`/camera/snapshot`) are closed to them. See `TOPICS.md`
+- Who gets a topic: everyone who sent `subscribe` for it, never the sender. Commands such as `/cmd_vel` are no different: whoever sent them, they can be read. The topics of web, app and esp32 are fixed (a topic you add to the ESP32 reaches outside programs)
+- Robot data an outside program sends (`/odom`, `/scan` …) is handed to those who read it; the server does not use it for its own work. For that, connect as a device on `/esp32`
 - Registering tools (for the LLM): a program outside the phone sends a `ToolList` on `/tools/list` (`Tool`s: what an MCP tool definition has, a name, a description and a JSON Schema of the arguments) to offer tools to the server's LLM and MCP server. The answer comes on `/tools/status` (with the `id` of the `ToolList`). A call arrives on `/tools/call` as a `ToolCall`; answer on `/tools/result` with a `ToolResult` and the same id. The tools go away when the program disconnects. A tool whose `moves` is true (the default) moves the robot and can be used only when the server's settings allow motion (one at a time). When a call should end, `/tools/cancel` brings a `ToolCancel`: stop the motion at once
 - A photo from the camera (for the LLM): the server asks smabo-app for one with `/camera/snapshot` (an id only) and gets it on `/camera/snapshot/result`. It is passed to neither web nor outside programs
 - Asking for speech recognition: with "Send to an extension" chosen in the phone's settings as where speech is recognized, `/speech/audio` arrives with an `id` and `data` (a WAV; base64 on the WebSocket). The program turns it into text and answers on `/speech_to_text` with the same `id` and the `text`; when it fails, with an empty `text` and why in `error`. Only the answer to an id being waited for also goes to the LLM, while it is on (once, within 60 seconds). Speech recognition works with the LLM off too. Without an id, both topics only tell of a recording or a text
@@ -119,12 +121,12 @@ A connection on the `/esp32` side has the role "what moves the robot"; it need n
 1. Check that `protocol` in `/server/info` is your own number
 2. Connect to `ws://<phone>:9090/esp32`, send `/hello`, then tell what can be moved with `/mobile_robot_info` and `/joint_info`
 3. Take `/cmd_vel` and `/joint_trajectory`, and keep sending `/odom` and `/joint_states`
-4. To connect to `ws://<phone>:9090/ext` too (for navigation or tools), put the same `program` (a unique string) in both hellos: what you send as a device then does not come back to your ext connection
+4. To connect with a connection of your own too, such as `ws://<phone>:9090/ros`, (for navigation or tools), put the same `program` (a unique string) in both hellos: what you send as a device then does not come back to that connection
 
 What the server does, the same for every program:
 
-- Several devices may connect (e.g. the ESP32 for the mobile robot, another program for the arm). `/cmd_vel` goes only to the device that told of the mobile robot, `/joint_trajectory` only to the devices that have those joints. What a device had is gone when it disconnects
-- A person comes first. While a browser sends driving (a non-zero `/cmd_vel`) or servo (`/joint_trajectory`) commands, and for 1 second after, the same kind of command from a program outside is dropped. A stop (a zero `/cmd_vel`) always passes. This holds for the ESP32 as well
+- Several devices may connect (e.g. the ESP32 for the mobile robot, another program for the arm). Every device gets `/cmd_vel` and `/joint_trajectory`, so ignore what is not yours, such as joints you do not have. What a device had is gone when it disconnects
+- No command comes before another. When a browser and an outside program send at the same time, both reach the device: it is up to you, for example, not to drive by hand during navigation. Among browsers, one drives at a time
 
 What a device must do:
 
