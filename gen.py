@@ -9,7 +9,7 @@ of truth. This script writes, into the sibling checkouts next to this one:
   smabo-web/src/ws/protocol.gen.ts             smabo-web's tables
   smabo-app/lib/core/wire/protocol.g.dart      smabo-app's tables
   smabo-app/packages/smabo_hub/lib/src/protocol.g.dart
-                                               the phone hub's tables (the fixed roles, and what is closed to other programs)
+                                               the server's tables (what only it sends or reads, and the robot's topics)
   smabo-esp32/protocol_gen.py                  the ESP32's tables
   smabo-ros/smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py
                                                smabo-ros's tables (the bridge, relays, protocol check)
@@ -95,17 +95,14 @@ def py_tuple(rows: list[tuple[str, str]]) -> str:
 
 # ── Python tables (smabo-ros) ───────────────────────────────────────────────
 def py_tables() -> str:
-    """Every role's tables, plus what the server makes or uses itself."""
-    out = [f'PROTOCOL_VERSION = {P["protocol"]}\n\n',
-           "# The WebSocket path each fixed role connects to (ws://<server>:9090<path>)\n",
-           "ENDPOINTS: dict[str, str] = {\n",
-           *(f'    "{r}": "{p}",\n' for r, p in P["endpoints"].items()), "}\n\n"]
+    """What each program sends and reads, plus the robot's topics and what the server makes itself."""
+    out = [f'PROTOCOL_VERSION = {P["protocol"]}\n\n']
     for kind in ("publish", "subscribe"):
         out.append(f"{kind.upper()}: dict[str, dict[str, str]] = {{\n")
         for role in P[kind]:
             out.append(f'    "{role}": {{\n{py_dict(table(role, kind), "        ")}    }},\n')
         out.append("}\n\n")
-    for key in ("app_topics", "from_server"):
+    for key in ("robot_info", "robot_data", "from_server"):
         items = ", ".join(f'"{t}"' for t in P[key])
         out.append(f"{key.upper()}: frozenset[str] = frozenset({{{items}}})\n")
     return "".join(out)
@@ -113,16 +110,12 @@ def py_tables() -> str:
 
 # ── smabo-ros ───────────────────────────────────────────────────────────────
 def ros_bridge() -> str:
-    ext = P["extension"]
-    out = [f'"""{HEADER}\n\nThe protocol tables for smabo-ros: smabo_ros_bridge (the server, smabo-app <-> ROS 2),\n'
-           'EXTENSION_* are what the bridge, as a program\n'
-           'outside the phone, sends to and receives from the server.\n"""\n\n',
+    out = [f'"""{HEADER}\n\nThe protocol tables for smabo-ros (smabo_ros_bridge): what each program sends to and reads from\n'
+           'the server ("ros": the bridge itself).\n"""\n\n',
            py_tables(), "\n",
-           "EXTENSION_PUBLISH: dict[str, str] = {\n", py_dict([(t, TYPES[t]) for t in ext["publish"]], "    "), "}\n\n",
-           "EXTENSION_SUBSCRIBE: dict[str, str] = {\n", py_dict([(t, TYPES[t]) for t in ext["subscribe"]], "    "), "}\n\n",
-           "# Commands with a result: name -> handler role, goal and result topics, goal arguments\n",
+           "# Commands with a result: name -> goal and result topics, goal arguments\n",
            "COMMANDS: dict[str, dict] = {\n",
-           *(f'    "{n}": {{"handler": "{c["handler"]}", "goal": "{c["goal"]}", "result": "{c["result"]}", '
+           *(f'    "{n}": {{"goal": "{c["goal"]}", "result": "{c["result"]}", '
              f'"args": ({"".join(chr(34) + a + chr(34) + ", " for a in c["args"])})}},\n' for n, c in P["commands"].items()),
            "}\n"]
     return "".join(out)
@@ -136,9 +129,7 @@ def web() -> str:
 
     return (f"// {HEADER}\n"
             "// smabo-web's side of the protocol (the server: smabo-app).\n\n"
-            f"export const PROTOCOL_VERSION = {P['protocol']};\n"
-            f"/** The WebSocket path smabo-web connects to: the server knows the role from it. */\n"
-            f"export const ENDPOINT = '{P['endpoints']['web']}';\n\n"
+            f"export const PROTOCOL_VERSION = {P['protocol']};\n\n"
             "/** Topics published over the server socket. */\n"
             f"export const PUBLISH: Record<string, string> = {{\n{ts(table('web', 'publish'))}}};\n\n"
             "/** Canonical topics read from the server. */\n"
@@ -152,9 +143,7 @@ def app() -> str:
     return (f"// {HEADER}\n\n"
             "/// smabo-app's side of the protocol (see ros_compat.dart).\n"
             "class ProtocolTables {\n"
-            f"  static const version = {P['protocol']};\n"
-            "  /// The WebSocket path the app connects to: the server knows the role from it.\n"
-            f"  static const endpoint = '{P['endpoints']['app']}';\n\n"
+            f"  static const version = {P['protocol']};\n\n"
             "  /// Topics the app publishes, with types.\n"
             f"  static const publish = <String, String>{{\n{dart(table('app', 'publish'))}  }};\n\n"
             "  /// Canonical topics the app reads, with types.\n"
@@ -163,36 +152,26 @@ def app() -> str:
 
 
 def hub() -> str:
-    """The server's (smabo_hub's) tables: every fixed role's, and what programs outside the phone may not touch."""
-    def topics(ts):
-        return "".join(f"      '{t}',\n" for t in ts)
-
-    def tset(name, ts, doc):
-        return f"  /// {doc}\n  static const {name} = <String>{{\n{''.join(f'    {chr(39)}{t}{chr(39)},{chr(10)}' for t in ts)}  }};\n\n"
+    """The server's (smabo_hub's) tables: the few topics it treats in its own way. It hands on every other one."""
+    def tset(key, name, doc):
+        return f"  /// {doc}\n  static const {name} = <String>{{\n{''.join(f'    {chr(39)}{t}{chr(39)},{chr(10)}' for t in P[key])}  }};\n"
     return (f"// {HEADER}\n\n"
-            "/// The server's view of the protocol: who publishes and reads what.\n"
+            "/// The topics the server treats in its own way. Every other one it hands to whoever asked for it.\n"
             "class HubTables {\n"
             f"  static const version = {P['protocol']};\n\n"
-            "  /// The WebSocket path of each fixed role: a client connects to\n"
-            "  /// `ws://<server>:9090<path>`, and the path is its role.\n"
-            "  static const endpoints = <String, String>{\n"
-            + "".join(f"    '{r}': '{p}',\n" for r, p in P["endpoints"].items()) + "  };\n\n"
-            "  /// Topics each fixed role publishes.\n"
-            "  static const publish = <String, Set<String>>{\n"
-            + "".join(f"    '{r}': {{\n{topics(P['publish'][r])}    }},\n" for r in P["endpoints"]) + "  };\n\n"
-            "  /// Topics each fixed role reads.\n"
-            "  static const subscribe = <String, Set<String>>{\n"
-            + "".join(f"    '{r}': {{\n{topics(P['subscribe'][r])}    }},\n" for r in P["endpoints"]) + "  };\n\n"
-            + tset("serverOnly", P["server_only"], "Only the server says these (a device its own robot information).")
-            + tset("internal", P["internal"], "Between the server and smabo-app: no program outside sends or reads them.")
-            + "}\n")
+            + "\n".join([
+                tset("server_only", "serverOnly", "Only the server says these."),
+                tset("server_reads", "serverReads", "Said to the server: not handed on."),
+                tset("robot_info", "robotInfo", "What a device says it is of the robot: the server puts the devices' together."),
+                tset("robot_data", "robotData", "Data of the robot: the server uses it from devices that said what they are."),
+                tset("kept", "kept", "The last one is also given to whoever asks later."),
+            ]) + "}\n")
 
 
 # ── smabo-esp32 / smabo-sim ────────────────────────────────────────────────
 def esp32() -> str:
     return (f'"""{HEADER}\n\nImported by server_link.py."""\n\n'
-            f"PROTOCOL_VERSION = {P['protocol']}\n"
-            f'ENDPOINT = "{P["endpoints"]["esp32"]}"   # the WebSocket path: the server knows the role from it\n\n'
+            f"PROTOCOL_VERSION = {P['protocol']}\n\n"
             f"ADVERTISE = (\n{py_tuple(table('esp32', 'publish'))})\n"
             f"SUBSCRIBE = (\n{py_tuple(table('esp32', 'subscribe'))})\n")
 
@@ -201,43 +180,41 @@ def sim() -> str:
     out = [f'"""{HEADER}\n\nImported by smabo_sim/protocol.py."""\n\n',
            f"PROTOCOL_VERSION = {P['protocol']}\n"]
     for role, name in (("esp32", "ESP32"), ("app", "APP")):
-        out.append(f'\n{name}_ENDPOINT = "{P["endpoints"][role]}"\n'
-                   f"{name}_ADVERTISE = (\n{py_tuple(table(role, 'publish'))})\n"
+        out.append(f"\n{name}_ADVERTISE = (\n{py_tuple(table(role, 'publish'))})\n"
                    f"{name}_SUBSCRIBE = (\n{py_tuple(table(role, 'subscribe'))})\n")
     return "".join(out)
 
 
 def commands_md() -> str:
-    rows = "".join(f"| {n} | {c['handler']} | `{c['goal']}` | `{c['result']}` | {', '.join(c['args'])} |\n"
+    rows = "".join(f"| {n} | `{c['goal']}` | `{c['result']}` | {', '.join(c['args'])} |\n"
                    for n, c in P["commands"].items())
     return ("## 結果の返る指令\n\n"
-            "goal に id と引数を送ると、受け手（handler）が同じ id で result に "
-            "`CommandResult` を返します。status は accepted・succeeded・aborted・rejected です。\n\n"
-            "| 指令 | 受け手 | goal | result | 引数 |\n|---|---|---|---|---|\n" + rows + "\n## トピック\n\n")
+            "goal に id と引数を送ると、受け手（goal に申し込み、result を送ると `advertise` したもの。今は smabo-app）が、"
+            "同じ id で result に `CommandResult` を返します。status は accepted・succeeded・aborted・rejected です。\n\n"
+            "| 指令 | goal | result | 引数 |\n|---|---|---|---|\n" + rows + "\n## トピック\n\n")
 
 
 # ── people ─────────────────────────────────────────────────────────────────
 def topics_md() -> str:
-    roles = list(P["endpoints"])
-    ext = P["extension"]
+    parts = list(P["publish"])
     rows = []
     for t, ty in TYPES.items():
-        senders = [r for r in roles if t in P["publish"][r]] or (["server"] if t in P["from_server"] else [])
-        readers = [r for r in roles if t in P["subscribe"][r]] + (["server"] if t in P["to_server"] else [])
-        senders += ["外部"] if t in ext["publish"] else []
-        readers += ["外部"] if t in ext["subscribe"] else []
+        senders = [r for r in parts if t in P["publish"][r]] + (["server"] if t in P["from_server"] else [])
+        readers = [r for r in parts if t in P["subscribe"][r]] + (["server"] if t in P["to_server"] else [])
         rows.append(f"| `{t}` | `{ty}` | {', '.join(senders) or '-'} | {', '.join(readers) or '-'} "
                     f"| {P['notes'].get(t, '')} |")
-    endpoints = ", ".join(f"{r} `{p}`" for r, p in P["endpoints"].items())
+
+    def names(key):
+        return "・".join(f"`{t}`" for t in P[key])
     return (f"<!-- {HEADER} -->\n\n# smabo のトピック表（プロトコル {P['protocol']}）\n\n"
-            f"各クライアントは、自分の役割のパス（{endpoints}）で `ws://<スマホ>:9090<パス>` につなぎます。サーバー（smabo-app）は、つないだパスで送り手を見分けます。トピック名は、送るときも受け取るときも同じです。\n"
-            "「server」は、サーバー自身が作って送る（/odom、/server/info）、または受け取って使うトピックです。\n"
-            "「外部」は、スマホの外で動くプログラム（PC などで動くもの。例: smabo-ros）です。`/<名前>`（例: `/ros`。名前は自由）につなぎます。"
-            "表は、よく使うトピック（smabo-ros が使うもの）の一覧です。"
-            "ほかのトピックや、独自のトピックも使えます。\n"
-            f"外部のプログラムから送れないもの: {', '.join('`' + t + '`' for t in P['server_only'])}（サーバーが送る）。"
-            f"送ることも受け取ることもできないもの: {', '.join('`' + t + '`' for t in P['internal'])}。\n"
-            "「受け取る」は、その役割が読むトピックです。読むには、つないだあとに `subscribe` で申し込みます。申し込んだ相手にだけ届き、自分が送ったものは自分には戻りません。\n\n"
+            "どのプログラムも、同じアドレス `ws://<スマホ>:9090` につなぎます。サーバー（smabo-app）は、送られたトピックを、`subscribe` で申し込んだ相手に配ります。自分が送ったものは自分には戻りません。トピック名は、送るときも受け取るときも同じです。\n\n"
+            "表の「送る」「受け取る」は、smabo の各プログラムがどれを使うかの一覧です（web = smabo-web、app = smabo-app、esp32 = smabo-esp32、ros = smabo-ros の smabo_ros_bridge）。"
+            "制限ではなく、どのプログラムも、下の例外を除くすべてのトピックと、独自のトピックを使えます。"
+            "「server」は、サーバー自身が作って送る、または受け取って使うトピックです。\n\n"
+            f"- サーバーだけが送るもの: {names('server_only')}\n"
+            f"- サーバーだけが受け取り、ほかには配らないもの: {names('server_reads')}\n"
+            f"- ロボットの機器が自分のことを知らせるもの: {names('robot_info')}。サーバーは、機器ごとの分をまとめて配ります\n"
+            f"- {names('robot_data')} は、だれが送っても配ります。サーバーが計算に使うのは、上の 3 つのどれかを送った機器のものだけです\n\n"
             + commands_md() +
             "| トピック | 型 | 送る | 受け取る | 説明 |\n|---|---|---|---|---|\n"
             + "\n".join(rows) + "\n" + messages_md())
