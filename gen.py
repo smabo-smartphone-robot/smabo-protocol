@@ -9,7 +9,7 @@ of truth. This script writes, into the sibling checkouts next to this one:
   smabo-web/src/ws/protocol.gen.ts             smabo-web's tables
   smabo-app/lib/core/wire/protocol.g.dart      smabo-app's tables
   smabo-app/packages/smabo_hub/lib/src/protocol.g.dart
-                                               the phone hub's tables (every role + the extension)
+                                               the phone hub's tables (the fixed roles, and what is closed to other programs)
   smabo-esp32/protocol_gen.py                  the ESP32's tables
   smabo-ros/smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py
                                                smabo-ros's tables (the bridge, relays, protocol check)
@@ -97,7 +97,7 @@ def py_tuple(rows: list[tuple[str, str]]) -> str:
 def py_tables() -> str:
     """Every role's tables, plus what the server makes or uses itself."""
     out = [f'PROTOCOL_VERSION = {P["protocol"]}\n\n',
-           "# The WebSocket path each role connects to (ws://<server>:9090<path>)\n",
+           "# The WebSocket path each fixed role connects to (ws://<server>:9090<path>)\n",
            "ENDPOINTS: dict[str, str] = {\n",
            *(f'    "{r}": "{p}",\n' for r, p in P["endpoints"].items()), "}\n\n"]
     for kind in ("publish", "subscribe"):
@@ -116,7 +116,7 @@ def ros_bridge() -> str:
     ext = P["extension"]
     out = [f'"""{HEADER}\n\nThe protocol tables for smabo-ros: smabo_ros_bridge (the server, smabo-app <-> ROS 2),\n'
            'EXTENSION_* are what the bridge, as a program\n'
-           'outside the phone, sends to and receives from the server on its ext connection.\n"""\n\n',
+           'outside the phone, sends to and receives from the server.\n"""\n\n',
            py_tables(), "\n",
            "EXTENSION_PUBLISH: dict[str, str] = {\n", py_dict([(t, TYPES[t]) for t in ext["publish"]], "    "), "}\n\n",
            "EXTENSION_SUBSCRIBE: dict[str, str] = {\n", py_dict([(t, TYPES[t]) for t in ext["subscribe"]], "    "), "}\n\n",
@@ -133,6 +133,7 @@ def web() -> str:
     def ts(rows):
         w = max(len(t) for t, _ in rows) + 3
         return "".join(f"  {(chr(39) + t + chr(39) + ':').ljust(w)} '{ty}',\n" for t, ty in rows)
+
     return (f"// {HEADER}\n"
             "// smabo-web's side of the protocol (the server: smabo-app).\n\n"
             f"export const PROTOCOL_VERSION = {P['protocol']};\n"
@@ -162,11 +163,7 @@ def app() -> str:
 
 
 def hub() -> str:
-    """The server's (smabo_hub's) tables: every role's, plus the extension's (a program outside the phone)."""
-    ext = P["extension"]
-    roles = {r: (P["publish"][r], P["subscribe"][r]) for r in P["endpoints"] if r != "ext"}
-    roles["ext"] = (ext["publish"], ext["subscribe"])
-
+    """The server's (smabo_hub's) tables: every fixed role's, and what programs outside the phone may not touch."""
     def topics(ts):
         return "".join(f"      '{t}',\n" for t in ts)
 
@@ -176,17 +173,18 @@ def hub() -> str:
             "/// The server's view of the protocol: who publishes and reads what.\n"
             "class HubTables {\n"
             f"  static const version = {P['protocol']};\n\n"
-            "  /// The WebSocket path of each role (`ext` = a program outside the phone, e.g. smabo-ros):\n"
-            "  /// a client connects to `ws://<server>:9090<path>`, and the path is its role.\n"
+            "  /// The WebSocket path of each fixed role: a client connects to\n"
+            "  /// `ws://<server>:9090<path>`, and the path is its role.\n"
             "  static const endpoints = <String, String>{\n"
             + "".join(f"    '{r}': '{p}',\n" for r, p in P["endpoints"].items()) + "  };\n\n"
-            "  /// Canonical topics each role publishes.\n"
+            "  /// Topics each fixed role publishes.\n"
             "  static const publish = <String, Set<String>>{\n"
-            + "".join(f"    '{r}': {{\n{topics(pub)}    }},\n" for r, (pub, _) in roles.items()) + "  };\n\n"
-            "  /// Canonical topics each role reads.\n"
+            + "".join(f"    '{r}': {{\n{topics(P['publish'][r])}    }},\n" for r in P["endpoints"]) + "  };\n\n"
+            "  /// Topics each fixed role reads.\n"
             "  static const subscribe = <String, Set<String>>{\n"
-            + "".join(f"    '{r}': {{\n{topics(sub)}    }},\n" for r, (_, sub) in roles.items()) + "  };\n\n"
-            + tset("appTopics", P["app_topics"], "web and ext topics delivered to smabo-app (not the ESP32).")
+            + "".join(f"    '{r}': {{\n{topics(P['subscribe'][r])}    }},\n" for r in P["endpoints"]) + "  };\n\n"
+            + tset("serverOnly", P["server_only"], "Only the server says these (a device its own robot information).")
+            + tset("internal", P["internal"], "Between the server and smabo-app: no program outside sends or reads them.")
             + "}\n")
 
 
@@ -220,23 +218,26 @@ def commands_md() -> str:
 
 # ── people ─────────────────────────────────────────────────────────────────
 def topics_md() -> str:
-    roles = [r for r in P["endpoints"] if r != "ext"]
+    roles = list(P["endpoints"])
     ext = P["extension"]
     rows = []
     for t, ty in TYPES.items():
         senders = [r for r in roles if t in P["publish"][r]] or (["server"] if t in P["from_server"] else [])
         readers = [r for r in roles if t in P["subscribe"][r]] + (["server"] if t in P["to_server"] else [])
-        senders += ["ext"] if t in ext["publish"] else []
-        readers += ["ext"] if t in ext["subscribe"] else []
+        senders += ["外部"] if t in ext["publish"] else []
+        readers += ["外部"] if t in ext["subscribe"] else []
         rows.append(f"| `{t}` | `{ty}` | {', '.join(senders) or '-'} | {', '.join(readers) or '-'} "
                     f"| {P['notes'].get(t, '')} |")
     endpoints = ", ".join(f"{r} `{p}`" for r, p in P["endpoints"].items())
     return (f"<!-- {HEADER} -->\n\n# smabo のトピック表（プロトコル {P['protocol']}）\n\n"
             f"各クライアントは、自分の役割のパス（{endpoints}）で `ws://<スマホ>:9090<パス>` につなぎます。サーバー（smabo-app）は、つないだパスで送り手を見分けます。トピック名は、送るときも受け取るときも同じです。\n"
             "「server」は、サーバー自身が作って送る（/odom、/server/info）、または受け取って使うトピックです。\n"
-            f"「ext」は、サーバーにつなぐ外部のプログラム（PC などで動くもの。例: smabo-ros）です。"
-            "外部のプログラムがつながっていないとき、ext だけが受け取るトピックは捨てられます。\n"
-            "「受け取る」は、その役割が読んでよいトピックです。読むには、つないだあとに `subscribe` で申し込みます。申し込んだ相手にだけ届き、自分が送ったものは自分には戻りません。\n\n"
+            "「外部」は、スマホの外で動くプログラム（PC などで動くもの。例: smabo-ros）です。`/<名前>`（例: `/ros`。名前は自由）につなぎます。"
+            "表は、よく使うトピック（smabo-ros が使うもの）の一覧です。"
+            "ほかのトピックや、独自のトピックも使えます。\n"
+            f"外部のプログラムから送れないもの: {', '.join('`' + t + '`' for t in P['server_only'])}（サーバーが送る）。"
+            f"送ることも受け取ることもできないもの: {', '.join('`' + t + '`' for t in P['internal'])}。\n"
+            "「受け取る」は、その役割が読むトピックです。読むには、つないだあとに `subscribe` で申し込みます。申し込んだ相手にだけ届き、自分が送ったものは自分には戻りません。\n\n"
             + commands_md() +
             "| トピック | 型 | 送る | 受け取る | 説明 |\n|---|---|---|---|---|\n"
             + "\n".join(rows) + "\n" + messages_md())
