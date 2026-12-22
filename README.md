@@ -16,7 +16,7 @@ flowchart LR
   pj["protocol.json<br/>messages.json<br/>face_schema.json<br/>odometry_cases.json"] --> gen["gen.py"]
   gen --> web["smabo-web<br/>protocol.gen.ts"]
   gen --> app["smabo-app<br/>protocol.g.dart<br/>（アプリとサーバー）"]
-  gen --> esp["smabo-esp32<br/>protocol_gen.py"]
+  gen --> mcu["smabo-mcu<br/>protocol_gen.py"]
   gen --> ros["smabo-ros<br/>protocol_gen.py<br/>smabo_interfaces/msg"]
   gen --> sim["smabo-sim<br/>protocol_gen.py"]
   gen --> md["TOPICS.md"]
@@ -48,8 +48,8 @@ python3 gen.py --check   # ずれていれば一覧を出して終了コード 1
 | リポジトリ | ファイル |
 |------------|----------|
 | smabo-web | `src/ws/protocol.gen.ts` |
-| smabo-app | `lib/core/wire/protocol.g.dart`、`test/face_schema.json`、`packages/smabo_hub/lib/src/protocol.g.dart`（サーバーのトピックの表）、`packages/smabo_hub/test/odometry_cases.json` |
-| smabo-esp32 | `protocol_gen.py` |
+| smabo-app | `lib/core/wire/protocol.g.dart`、`test/face_schema.json`、`packages/smabo_server/lib/src/protocol.g.dart`（サーバーのトピックの表）、`packages/smabo_server/test/odometry_cases.json` |
+| smabo-mcu | `protocol_gen.py` |
 | smabo-ros | `smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py`、`smabo_interfaces/msg/*.msg`（`messages.json` の型）、`smabo_ros/test/odometry_cases.json` |
 | smabo-sim | `smabo_sim/protocol_gen.py`、`tests/face_schema.json` |
 
@@ -77,11 +77,11 @@ python3 gen.py --check   # ずれていれば一覧を出して終了コード 1
 - カメラの写真（LLM 用）: サーバーは `/camera/snapshot`（id だけ）で smabo-app に写真を 1 枚求め、`/camera/snapshot/result` で受け取る。写真は、ほかには渡さない
 - 音声認識の依頼と返事: スマホの設定で音声認識をする場所に「機能拡張に送る」を選ぶと、`/speech/audio` に `id` と `data`（WAV。WebSocket では base64）、`language`（聞き取る言語）が届く。外部のプログラムは文字にして、同じ id で `/speech_to_text` に `id` と `text` を返す。失敗したら `text` を空にして `error` に理由を入れる。LLM（オンのとき）にも渡るのは、待っている id の返事だけ（60 秒以内の 1 回）。音声認識は LLM がオフでも動く。id のない `/speech/audio`・`/speech_to_text` は、録音や文字を知らせるだけ
 - LLM の会話（文字）: 外部のプログラムは `/llm/prompt` に `id` と `text`（`text` だけでもよい）を送って、サーバーの LLM の会話ホストに話しかけられる。会話ホストの答えは 1 回ごとに `/llm/response`（`LlmResponse`）で、申し込んだ相手に届く。`id` は頼んだプログラムにだけ返る。同じ `id` をもう一度送っても 2 回は処理せず、同じ返事を送る（返事から 60 秒まで）。もう一度頼むときは新しい `id` にする（失敗の返事も同じ扱い。つなぎ直しても同じプログラムなら覚えているので、`id` は UUID などの重ならない文字列にする）。`/speech_to_text` の文字は、LLM がオンならサーバーが会話ホストに渡すので、`/llm/prompt` に送り直さない
-- smabo-ros の smabo_ros_bridge は、これらを ROS 2 のアクション（`/smabo/say`・`/smabo/set_expression`）とトピックにし、設定（REST）をサービス（`/smabo/esp32/get_config` など）にする
+- smabo-ros の smabo_ros_bridge は、これらを ROS 2 のアクション（`/smabo/say`・`/smabo/set_expression`）とトピックにし、設定（REST）をサービス（`/smabo/mcu/get_config` など）にする
 
 ## 関節の一覧（関節を動かす機器を替えられるようにする）
 
-関節を動かす側（LLM のツール・smabo-web・smabo-ros・スマホの追従）と、関節を動かす機器（今は ESP32）は、次の 3 つだけでやり取りする。機器の設定（`servos` など）を読むのは、設定画面だけ。
+関節を動かす側（LLM のツール・smabo-web・smabo-ros・スマホの追従）と、関節を動かす機器（今はマイコン）は、次の 3 つだけでやり取りする。機器の設定（`servos` など）を読むのは、設定画面だけ。
 
 | トピック | 内容 |
 |---|---|
@@ -89,13 +89,13 @@ python3 gen.py --check   # ずれていれば一覧を出して終了コード 1
 | `/joint_states` | 今の位置 |
 | `/joint_info` | 関節の一覧（名前・種類・範囲・速さの上限・有効か・実際の位置を読めるか）。項目は [TOPICS.md](TOPICS.md) |
 
-- 一覧は、関節を動かす機器が、つないだときと変わったときに `/joint_info` で送る（ESP32 は `robot_info.py` で設定から作る）
+- 一覧は、関節を動かす機器が、つないだときと変わったときに `/joint_info` で送る（マイコンは `robot_info.py` で設定から作る）
 - 機器が複数あるときは、サーバーが 1 つにまとめて配る。同じ名前の関節があれば、先に知らせた機器のものになる
-- アームを持つ機器は、一覧の `arms` でアームの形（URDF の関節の並び・グリッパー）も知らせられる。すると、サーバーの LLM のツール（`move_arm`・`set_gripper`）が、どのアームでも手先を動かせる。なくても、関節ごとには動かせる。ESP32 では、設定の `arms` にある
+- アームを持つ機器は、一覧の `arms` でアームの形（URDF の関節の並び・グリッパー）も知らせられる。すると、サーバーの LLM のツール（`move_arm`・`set_gripper`）が、どのアームでも手先を動かせる。なくても、関節ごとには動かせる。マイコンでは、設定の `arms` にある
 
 ## 移動ロボットの情報（走らせる機器を替えられるようにする）
 
-走らせる側（LLM のツール・smabo-web・smabo-ros・スマホの追従）と、走らせる機器（今は ESP32）も、同じように次の 3 つでやり取りする。
+走らせる側（LLM のツール・smabo-web・smabo-ros・スマホの追従）と、走らせる機器（今はマイコン）も、同じように次の 3 つでやり取りする。
 
 | トピック | 内容 |
 |---|---|
@@ -117,14 +117,14 @@ python3 gen.py --check   # ずれていれば一覧を出して終了コード 1
 | `/range` | 距離センサー 1 つの値（`sensor_msgs/Range`）。`header.frame_id` がセンサーの名前。`null` か `max_range` 以上は「何もない」（ROS 2 では `+Inf`）、0 は「当たっている」 |
 | `/sensor_info` | センサーの取り付け位置。項目は [TOPICS.md](TOPICS.md) |
 
-- センサーを持つ機器は、`/sensor_info` で位置を、`/range` で値を送る（1 秒に 5 回以上）。ESP32 は、設定の `sensors` と `lidar` から位置を作る。ESP32 にセンサーを足す方法は、[smabo-esp32 の README](https://github.com/smabo-smartphone-robot/smabo-esp32#センサーを足す)
+- センサーを持つ機器は、`/sensor_info` で位置を、`/range` で値を送る（1 秒に 5 回以上）。マイコンは、設定の `sensors` と `lidar` から位置を作る。マイコンにセンサーを足す方法は、[smabo-mcu の README](https://github.com/smabo-smartphone-robot/smabo-mcu#センサーを足す)
 - センサーだけの機器でもよい。そのときは `/mobile_robot_info` を送らない（移動ロボットの情報を送った機器が、走る機器になるため）
 - サーバーは、進む向きの、ロボットの幅の中にある物だけを見る。ロボットの端から 10 cm 手前で止める。0.6 秒より古い値は使わず、走行中にセンサーの値が来なくなったら止める。センサーがなければ、止まらずに走り、結果で「見ていない」と伝える
 - 見るのは `move` だけ。その場の旋回（`turn`）・アーム・人の操作・外部のナビゲーションは止めない
 
 ## ロボットの機器になる方法
 
-サーバーは、`/joint_info`・`/mobile_robot_info`・`/sensor_info` のどれかを送った接続を、ロボットの機器として扱う。ESP32 も、自分で作ったプログラムも同じ（ROS は要らない。smabo-ros は、そうしたプログラムの 1 つ）。
+サーバーは、`/joint_info`・`/mobile_robot_info`・`/sensor_info` のどれかを送った接続を、ロボットの機器として扱う。マイコンも、自分で作ったプログラムも同じ（ROS は要らない。smabo-ros は、そうしたプログラムの 1 つ）。
 
 1. `ws://<スマホ>:9090` につなぎ、`/server/info` の `protocol` が、自分の番号と同じかを見る
 2. `/hello` を送り、動かせるもの・測れるものを `/mobile_robot_info`・`/joint_info`・`/sensor_info` で知らせる
@@ -134,7 +134,7 @@ python3 gen.py --check   # ずれていれば一覧を出して終了コード 1
 
 サーバーがすること（どのプログラムにも同じ）:
 
-- 機器は複数つなげる（例: 台車は ESP32、アームは別のプログラム）。`/cmd_vel` と `/joint_trajectory` は、すべての機器に届くので、自分のものでない関節などの指令は無視する。切れた機器の分は、一覧から消える
+- 機器は複数つなげる（例: 台車はマイコン、アームは別のプログラム）。`/cmd_vel` と `/joint_trajectory` は、すべての機器に届くので、自分のものでない関節などの指令は無視する。切れた機器の分は、一覧から消える
 - 指令に優先順位はない。操縦する画面と、ほかのプログラムが同時に送ると、両方が機器に届く。ナビゲーション中は手動の操作をしないなど、使う人が気をつける。操縦する画面どうしは、操縦できるのは 1 つだけ
 
 機器の側が守ること:

@@ -4,7 +4,7 @@
 
 どのプログラムも、同じアドレス `ws://<スマホ>:9090` につなぎます。サーバー（smabo-app）は、送られたトピックを、`subscribe` で申し込んだ相手に配ります。自分が送ったものは自分には戻りません。トピック名は、送るときも受け取るときも同じです。
 
-表の「送る」「受け取る」は、smabo の各プログラムがどれを使うかの一覧です（web = smabo-web、app = smabo-app、esp32 = smabo-esp32、ros = smabo-ros の smabo_ros_bridge）。制限ではなく、どのプログラムも、下の例外を除くすべてのトピックと、独自のトピックを使えます。「server」は、サーバー自身が作って送る、または受け取って使うトピックです。
+表の「送る」「受け取る」は、smabo の各プログラムがどれを使うかの一覧です（web = smabo-web、app = smabo-app、mcu = smabo-mcu、ros = smabo-ros の smabo_ros_bridge）。制限ではなく、どのプログラムも、下の例外を除くすべてのトピックと、独自のトピックを使えます。「server」は、サーバー自身が作って送る、または受け取って使うトピックです。
 
 - サーバーだけが送るもの: `/server/info`・`/server/clients`・`/tools/call`・`/tools/cancel`・`/tools/status`・`/llm/response`・`/camera/snapshot`
 - サーバーだけが受け取り、ほかには配らないもの: `/hello`・`/tools/list`・`/tools/result`・`/llm/prompt`・`/camera/snapshot/result`
@@ -24,31 +24,31 @@ goal に id と引数を送ると、受け手（goal に申し込み、result �
 
 | トピック | 型 | 送る | 受け取る | 説明 |
 |---|---|---|---|---|
-| `/mobile_robot_info` | `smabo_interfaces/msg/MobileRobotInfo` | esp32, server | web, ros, server | 走行の情報（今走れるか・動いた量を測れるか・速さの上限・車輪の間隔と半径・車体の大きさ）。走らせる機器が、つないだときと変わったときに送る。サーバーは、つながっている機器の分をまとめて配る。走らせる側（LLM のツール・オドメトリの計算・smabo-web・smabo-ros）は、これを読む。front・back・left・right は障害物の手前で止まるために使う（なければ smabo の大きさ） |
-| `/cmd_vel` | `geometry_msgs/msg/Twist` | web, app, ros | esp32, ros | 走行指令（速度と角速度） |
-| `/config` | `std_msgs/msg/String` | esp32 | web, ros | smabo-esp32 の今の設定（Wi-Fi を除く JSON）。変わったとき。設定画面が読み直すために使う。サーバーは読まない。項目はファームウェアで変わるので、型は付けていない |
+| `/mobile_robot_info` | `smabo_interfaces/msg/MobileRobotInfo` | mcu, server | web, ros, server | 走行の情報（今走れるか・動いた量を測れるか・速さの上限・車輪の間隔と半径・車体の大きさ）。走らせる機器が、つないだときと変わったときに送る。サーバーは、つながっている機器の分をまとめて配る。走らせる側（LLM のツール・オドメトリの計算・smabo-web・smabo-ros）は、これを読む。front・back・left・right は障害物の手前で止まるために使う（なければ smabo の大きさ） |
+| `/cmd_vel` | `geometry_msgs/msg/Twist` | web, app, ros | mcu, ros | 走行指令（速度と角速度） |
+| `/config` | `std_msgs/msg/String` | mcu | web, ros | smabo-mcu の今の設定（Wi-Fi を除く JSON）。変わったとき。設定画面が読み直すために使う。サーバーは読まない。項目はファームウェアで変わるので、型は付けていない |
 | `/robot_face/expression` | `smabo_interfaces/msg/ExpressionCommand` | web, ros | app, ros | 表情の切り替え。結果は /robot_face/expression/result に同じ id で返る |
 | `/robot_face/expression/result` | `smabo_interfaces/msg/CommandResult` | app | web, ros, server | /robot_face/expression の結果。status は succeeded・rejected（reason: unknown_name・empty） |
 | `/camera/snapshot` | `smabo_interfaces/msg/CameraSnapshot` | server | app | カメラの写真を 1 枚求める。サーバーの LLM のツール look が使う。サーバーだけが送れる。結果は /camera/snapshot/result に同じ id で返す |
 | `/camera/snapshot/result` | `smabo_interfaces/msg/CameraSnapshotResult` | app | server | /camera/snapshot の結果。status は succeeded（data は長い辺が 768 px までの JPEG）・rejected（reason: camera_off）・aborted。サーバーだけが受け取り、ほかには配らない |
 | `/gps/fix` | `sensor_msgs/msg/NavSatFix` | app | web, ros, server | スマホの GPS |
-| `/hello` | `smabo_interfaces/msg/Hello` | web, app, esp32, ros | server | つないだあとに 1 回送る自己紹介（名前・版・プロトコル番号・設定の REST API のポート）。送らなくてもつながり、その場合はアドレスで表示される。名前は表示と、REST の中継のアドレス（/devices/<名前>/…）だけに使い、扱いは変わらない |
+| `/hello` | `smabo_interfaces/msg/Hello` | web, app, mcu, ros | server | つないだあとに 1 回送る自己紹介（名前・版・プロトコル番号・設定の REST API のポート）。送らなくてもつながり、その場合はアドレスで表示される。名前は表示と、REST の中継のアドレス（/devices/<名前>/…）だけに使い、扱いは変わらない |
 | `/imu/data` | `sensor_msgs/msg/Imu` | app | web, ros, server | スマホの IMU |
-| `/joint_states` | `sensor_msgs/msg/JointState` | esp32 | app, ros, server | サーボの角度 |
-| `/joint_info` | `smabo_interfaces/msg/JointInfo` | esp32, server | web, app, ros, server | 関節の一覧と、わかるときはアームの形。関節を動かす機器が、つないだときと変わったときに送る。サーバーは、つながっている機器の分を 1 つにまとめて配る。関節を動かす側（LLM のツール・smabo-web・smabo-ros など）は、これを読む。arms があると、サーバーが手先の位置を計算し、LLM が手先を動かせる |
+| `/joint_states` | `sensor_msgs/msg/JointState` | mcu | app, ros, server | サーボの角度 |
+| `/joint_info` | `smabo_interfaces/msg/JointInfo` | mcu, server | web, app, ros, server | 関節の一覧と、わかるときはアームの形。関節を動かす機器が、つないだときと変わったときに送る。サーバーは、つながっている機器の分を 1 つにまとめて配る。関節を動かす側（LLM のツール・smabo-web・smabo-ros など）は、これを読む。arms があると、サーバーが手先の位置を計算し、LLM が手先を動かせる |
 | `/llm/prompt` | `smabo_interfaces/msg/LlmPrompt` | ros | server | LLM の会話ホストに、声を通さずに文字で話しかける。返事は /llm/response に同じ id で返る。同じプログラムからの同じ id は、返事をしてから 60 秒後まで処理しない（返事が済んでいれば同じ返事をもう一度送る）。もう一度頼むときは新しい id にする（失敗の返事も同じ扱い。id は重ならない文字列（UUID など）にする）。id がなければ毎回処理する。声で話すかは会話ホストの設定どおり（話す） |
 | `/llm/response` | `smabo_interfaces/msg/LlmResponse` | server | web, ros | 会話ホストの答え。1 回の話しかけごとに 1 つ。id は /llm/prompt のもので、頼んだプログラムにだけ付けて送る（声のときはサーバーが付け、全員に送る）。text は返事の文（ツールを使ったあとの文も含めてつなげたもの） |
 | `/robot_face/look_at` | `geometry_msgs/msg/PoseStamped` | web, ros | app, ros | 目で追う先 |
 | `/odom` | `nav_msgs/msg/Odometry` | server | web, ros, server | 車輪の速度から積分した自己位置。走らせる機器が自分で計算した位置を /odom として送れば、サーバーは計算せずに、それを配る |
 | `/phone/config` | `std_msgs/msg/String` | app | web, ros | smabo-app の設定の全体（JSON）。変わったとき。設定画面が読み直すために使う。サーバーは読まない |
-| `/ping` | `std_msgs/msg/String` | web | esp32 | WebSocket の往復確認（smabo-web → smabo-esp32） |
-| `/pong` | `std_msgs/msg/String` | esp32 | web | /ping の応答（smabo-esp32 → smabo-web） |
-| `/range` | `sensor_msgs/msg/Range` | esp32 | web, ros, server | 距離センサー 1 つの値。header.frame_id はセンサーの名前（/sensor_info の name）、range は m。null か max_range 以上は「何もない」、0 は「当たっている」（バンパーや、床がないことを知らせる段差センサーもこの形で送れる）。種類によらず、サーバーが障害物の手前で止まるために使う。1 秒に 5 回以上送る |
-| `/scan` | `sensor_msgs/msg/LaserScan` | esp32 | web, ros, server | LiDAR の距離。反射のない方向は null（ROS 2 では +Inf）。smabo-web は「センサー」タブの点群に、サーバーは障害物の手前で止まるために使う |
-| `/sensor_info` | `smabo_interfaces/msg/SensorInfo` | esp32, server | ros, server | 距離を測るセンサーの取り付け位置。センサーを持つ機器が、つないだときと変わったときに送る。サーバーは、つながっている機器の分をまとめて配る |
-| `/server/info` | `smabo_interfaces/msg/ServerInfo` | server | web, app, esp32, ros | サーバー（smabo-app）のプロトコル番号と版。つないだときに届く |
+| `/ping` | `std_msgs/msg/String` | web | mcu | WebSocket の往復確認（smabo-web → smabo-mcu） |
+| `/pong` | `std_msgs/msg/String` | mcu | web | /ping の応答（smabo-mcu → smabo-web） |
+| `/range` | `sensor_msgs/msg/Range` | mcu | web, ros, server | 距離センサー 1 つの値。header.frame_id はセンサーの名前（/sensor_info の name）、range は m。null か max_range 以上は「何もない」、0 は「当たっている」（バンパーや、床がないことを知らせる段差センサーもこの形で送れる）。種類によらず、サーバーが障害物の手前で止まるために使う。1 秒に 5 回以上送る |
+| `/scan` | `sensor_msgs/msg/LaserScan` | mcu | web, ros, server | LiDAR の距離。反射のない方向は null（ROS 2 では +Inf）。smabo-web は「センサー」タブの点群に、サーバーは障害物の手前で止まるために使う |
+| `/sensor_info` | `smabo_interfaces/msg/SensorInfo` | mcu, server | ros, server | 距離を測るセンサーの取り付け位置。センサーを持つ機器が、つないだときと変わったときに送る。サーバーは、つながっている機器の分をまとめて配る |
+| `/server/info` | `smabo_interfaces/msg/ServerInfo` | server | web, app, mcu, ros | サーバー（smabo-app）のプロトコル番号と版。つないだときに届く |
 | `/server/clients` | `smabo_interfaces/msg/ServerClients` | server | web, app | つながっているものの一覧（名前・版・アドレス・送ったトピック・申し込んだトピック・ロボットの機器として扱っているか）。申し込んだときと、変わったときに届く |
-| `/joint_trajectory` | `trajectory_msgs/msg/JointTrajectory` | web, app, ros | esp32, ros | サーボの軌道 |
+| `/joint_trajectory` | `trajectory_msgs/msg/JointTrajectory` | web, app, ros | mcu, ros | サーボの軌道 |
 | `/speech/audio` | `smabo_interfaces/msg/SpeechAudio` | app | ros, server | 録音した音声（WAV）。スマホで「音声データを外部に送る」を選んだとき、または音声認識をする場所に「機能拡張に送る」を選んだとき。id が付いているものは音声認識の依頼で、受け取ったプログラムは文字にして同じ id で /speech_to_text に返す |
 | `/speech_to_text` | `smabo_interfaces/msg/SpeechText` | app, ros, server | web, ros, server | 音声認識の結果。LLM のオン・オフに関係なく流れる。LLM がオンなら、サーバーが同じ文字を LLM の会話ホストにも渡す（/llm/prompt に送り直すと 2 回答える）。id が空なら知らせるだけ（スマホの OS の認識など）。/speech/audio の id を付けたものは音声認識の依頼への返事で、60 秒以内の 1 回だけ受け取る。失敗したら error に理由を入れる |
 | `/speech/say` | `smabo_interfaces/msg/SayCommand` | web, ros | app, ros | 読み上げ。結果は /speech/say/result に同じ id で返る |
@@ -69,7 +69,7 @@ goal に id と引数を送ると、受け手（goal に申し込み、result �
 | `/webrtc/preview/answer` | `smabo_interfaces/msg/SessionDescription` | web | app | WebRTC のシグナリング（smabo-web → カメラの送り手） |
 | `/webrtc/preview/ice_candidate` | `smabo_interfaces/msg/IceCandidate` | web | app | WebRTC のシグナリング（smabo-web → カメラの送り手） |
 | `/webrtc/preview/offer` | `smabo_interfaces/msg/SessionDescription` | app | web | WebRTC のシグナリング（カメラの送り手 = smabo-app → smabo-web） |
-| `/wheel_vels` | `smabo_interfaces/msg/WheelVels` | esp32 | web, ros, server | 左右の車輪の速度。サーバーが /odom の計算に使う。smabo-web は車輪ごとの回転の表示に使う |
+| `/wheel_vels` | `smabo_interfaces/msg/WheelVels` | mcu | web, ros, server | 左右の車輪の速度。サーバーが /odom の計算に使う。smabo-web は車輪ごとの回転の表示に使う |
 
 ## smabo のメッセージ
 

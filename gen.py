@@ -8,16 +8,16 @@ of truth. This script writes, into the sibling checkouts next to this one:
 
   smabo-web/src/ws/protocol.gen.ts             smabo-web's tables
   smabo-app/lib/core/wire/protocol.g.dart      smabo-app's tables
-  smabo-app/packages/smabo_hub/lib/src/protocol.g.dart
+  smabo-app/packages/smabo_server/lib/src/protocol.g.dart
                                                the server's tables (what only it sends or reads, and the robot's topics)
-  smabo-esp32/protocol_gen.py                  the ESP32's tables
+  smabo-mcu/protocol_gen.py                  smabo-mcu's tables
   smabo-ros/smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py
                                                smabo-ros's tables (the bridge, relays, protocol check)
   smabo-ros/smabo_interfaces/msg/*.msg         messages.json as ROS 2 messages
-  smabo-sim/smabo_sim/protocol_gen.py          the simulated ESP32's and phone's tables
+  smabo-sim/smabo_sim/protocol_gen.py          the simulated smabo-mcu's and phone's tables
   smabo-app/test/face_schema.json              face schema (smabo-app's tests)
   smabo-sim/tests/face_schema.json             face schema (smabo-sim's tests)
-  smabo-app/packages/smabo_hub/test/odometry_cases.json
+  smabo-app/packages/smabo_server/test/odometry_cases.json
   smabo-ros/smabo_ros/test/odometry_cases.json odometry cases (both integrators must agree)
   TOPICS.md                                    the topic table, for people
 
@@ -151,13 +151,13 @@ def app() -> str:
             "}\n")
 
 
-def hub() -> str:
-    """The server's (smabo_hub's) tables: the few topics it treats in its own way. It hands on every other one."""
+def server() -> str:
+    """The server's (smabo_server's) tables: the few topics it treats in its own way. It hands on every other one."""
     def tset(key, name, doc):
         return f"  /// {doc}\n  static const {name} = <String>{{\n{''.join(f'    {chr(39)}{t}{chr(39)},{chr(10)}' for t in P[key])}  }};\n"
     return (f"// {HEADER}\n\n"
             "/// The topics the server treats in its own way. Every other one it hands to whoever asked for it.\n"
-            "class HubTables {\n"
+            "class ServerTables {\n"
             f"  static const version = {P['protocol']};\n\n"
             + "\n".join([
                 tset("server_only", "serverOnly", "Only the server says these."),
@@ -168,18 +168,18 @@ def hub() -> str:
             ]) + "}\n")
 
 
-# ── smabo-esp32 / smabo-sim ────────────────────────────────────────────────
-def esp32() -> str:
+# ── smabo-mcu / smabo-sim ────────────────────────────────────────────────
+def mcu() -> str:
     return (f'"""{HEADER}\n\nImported by server_link.py."""\n\n'
             f"PROTOCOL_VERSION = {P['protocol']}\n\n"
-            f"ADVERTISE = (\n{py_tuple(table('esp32', 'publish'))})\n"
-            f"SUBSCRIBE = (\n{py_tuple(table('esp32', 'subscribe'))})\n")
+            f"ADVERTISE = (\n{py_tuple(table('mcu', 'publish'))})\n"
+            f"SUBSCRIBE = (\n{py_tuple(table('mcu', 'subscribe'))})\n")
 
 
 def sim() -> str:
     out = [f'"""{HEADER}\n\nImported by smabo_sim/protocol.py."""\n\n',
            f"PROTOCOL_VERSION = {P['protocol']}\n"]
-    for role, name in (("esp32", "ESP32"), ("app", "APP")):
+    for role, name in (("mcu", "MCU"), ("app", "APP")):
         out.append(f"\n{name}_ADVERTISE = (\n{py_tuple(table(role, 'publish'))})\n"
                    f"{name}_SUBSCRIBE = (\n{py_tuple(table(role, 'subscribe'))})\n")
     return "".join(out)
@@ -208,7 +208,7 @@ def topics_md() -> str:
         return "・".join(f"`{t}`" for t in P[key])
     return (f"<!-- {HEADER} -->\n\n# smabo のトピック表（プロトコル {P['protocol']}）\n\n"
             "どのプログラムも、同じアドレス `ws://<スマホ>:9090` につなぎます。サーバー（smabo-app）は、送られたトピックを、`subscribe` で申し込んだ相手に配ります。自分が送ったものは自分には戻りません。トピック名は、送るときも受け取るときも同じです。\n\n"
-            "表の「送る」「受け取る」は、smabo の各プログラムがどれを使うかの一覧です（web = smabo-web、app = smabo-app、esp32 = smabo-esp32、ros = smabo-ros の smabo_ros_bridge）。"
+            "表の「送る」「受け取る」は、smabo の各プログラムがどれを使うかの一覧です（web = smabo-web、app = smabo-app、mcu = smabo-mcu、ros = smabo-ros の smabo_ros_bridge）。"
             "制限ではなく、どのプログラムも、下の例外を除くすべてのトピックと、独自のトピックを使えます。"
             "「server」は、サーバー自身が作って送る、または受け取って使うトピックです。\n\n"
             f"- サーバーだけが送るもの: {names('server_only')}\n"
@@ -223,14 +223,14 @@ def topics_md() -> str:
 OUTPUTS = {
     "smabo-web/src/ws/protocol.gen.ts": web,
     "smabo-app/lib/core/wire/protocol.g.dart": app,
-    "smabo-app/packages/smabo_hub/lib/src/protocol.g.dart": hub,
-    "smabo-esp32/protocol_gen.py": esp32,
+    "smabo-app/packages/smabo_server/lib/src/protocol.g.dart": server,
+    "smabo-mcu/protocol_gen.py": mcu,
     "smabo-ros/smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py": ros_bridge,
     **{f"smabo-ros/smabo_interfaces/msg/{n}.msg": (lambda n=n: ros_msg(n)) for n in MESSAGES},
     "smabo-sim/smabo_sim/protocol_gen.py": sim,
     "smabo-app/test/face_schema.json": lambda: FACE_SCHEMA,
     "smabo-sim/tests/face_schema.json": lambda: FACE_SCHEMA,
-    "smabo-app/packages/smabo_hub/test/odometry_cases.json": lambda: ODOMETRY_CASES,
+    "smabo-app/packages/smabo_server/test/odometry_cases.json": lambda: ODOMETRY_CASES,
     "smabo-ros/smabo_ros/test/odometry_cases.json": lambda: ODOMETRY_CASES,
     "smabo-protocol/TOPICS.md": topics_md,
 }
