@@ -17,7 +17,7 @@ jobs:
         run: |
           cd ..
           branch="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
-          for r in smabo-web smabo-app smabo-esp32 smabo-ros smabo-sim; do
+          for r in smabo-web smabo-app smabo-mcu smabo-ros smabo-sim; do
             git clone -q --depth 1 --branch "$branch" "https://github.com/smabo-smartphone-robot/$r.git" 2>/dev/null \
               || git clone -q --depth 1 "https://github.com/smabo-smartphone-robot/$r.git" 2>/dev/null \
               || echo "::warning::$r could not be cloned; its checks are skipped"
@@ -25,5 +25,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Lint (ruff)
+        run: pip install -q ruff==0.17.8 && ruff check .
       - name: Every generated copy matches protocol.json
         run: python gen.py --check

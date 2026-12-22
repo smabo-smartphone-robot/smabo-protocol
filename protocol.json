@@ -81,7 +81,7 @@
       "/robot_face/expression/result",
       "/camera/snapshot/result"
     ],
-    "esp32": [
+    "mcu": [
       "/config",
       "/joint_info",
       "/mobile_robot_info",
@@ -146,7 +146,7 @@
       "/server/info",
       "/server/clients"
     ],
-    "esp32": [
+    "mcu": [
       "/cmd_vel",
       "/joint_trajectory",
       "/ping",
@@ -230,7 +230,7 @@
     "/camera/snapshot": "カメラの写真を 1 枚求める。サーバーの LLM のツール look が使う。サーバーだけが送れる。結果は /camera/snapshot/result に同じ id で返す",
     "/camera/snapshot/result": "/camera/snapshot の結果。status は succeeded（data は長い辺が 768 px までの JPEG）・rejected（reason: camera_off）・aborted。サーバーだけが受け取り、ほかには配らない",
     "/cmd_vel": "走行指令（速度と角速度）",
-    "/config": "smabo-esp32 の今の設定（Wi-Fi を除く JSON）。変わったとき。設定画面が読み直すために使う。サーバーは読まない。項目はファームウェアで変わるので、型は付けていない",
+    "/config": "smabo-mcu の今の設定（Wi-Fi を除く JSON）。変わったとき。設定画面が読み直すために使う。サーバーは読まない。項目はファームウェアで変わるので、型は付けていない",
     "/robot_face/expression": "表情の切り替え。結果は /robot_face/expression/result に同じ id で返る",
     "/robot_face/expression/result": "/robot_face/expression の結果。status は succeeded・rejected（reason: unknown_name・empty）",
     "/gps/fix": "スマホの GPS",
@@ -243,8 +243,8 @@
     "/robot_face/look_at": "目で追う先",
     "/odom": "車輪の速度から積分した自己位置。走らせる機器が自分で計算した位置を /odom として送れば、サーバーは計算せずに、それを配る",
     "/phone/config": "smabo-app の設定の全体（JSON）。変わったとき。設定画面が読み直すために使う。サーバーは読まない",
-    "/ping": "WebSocket の往復確認（smabo-web → smabo-esp32）",
-    "/pong": "/ping の応答（smabo-esp32 → smabo-web）",
+    "/ping": "WebSocket の往復確認（smabo-web → smabo-mcu）",
+    "/pong": "/ping の応答（smabo-mcu → smabo-web）",
     "/range": "距離センサー 1 つの値。header.frame_id はセンサーの名前（/sensor_info の name）、range は m。null か max_range 以上は「何もない」、0 は「当たっている」（バンパーや、床がないことを知らせる段差センサーもこの形で送れる）。種類によらず、サーバーが障害物の手前で止まるために使う。1 秒に 5 回以上送る",
     "/scan": "LiDAR の距離。反射のない方向は null（ROS 2 では +Inf）。smabo-web は「センサー」タブの点群に、サーバーは障害物の手前で止まるために使う",
     "/sensor_info": "距離を測るセンサーの取り付け位置。センサーを持つ機器が、つないだときと変わったときに送る。サーバーは、つながっている機器の分をまとめて配る",
