@@ -17,8 +17,8 @@ of truth. This script writes, into the sibling checkouts next to this one:
   smabo-sim/smabo_sim/protocol_gen.py          the simulated smabo-mcu's and phone's tables
   smabo-app/test/face_schema.json              face schema (smabo-app's tests)
   smabo-sim/tests/face_schema.json             face schema (smabo-sim's tests)
-  smabo-app/packages/smabo_server/test/odometry_cases.json
-  smabo-ros/smabo_ros/test/odometry_cases.json odometry cases (both integrators must agree)
+  smabo-ros/smabo_ros/test/odometry_cases.json
+  smabo-mcu/tests/odometry_cases.json           odometry cases (the integrators must agree)
   TOPICS.md                                    the topic table, for people
 
 Usage:
@@ -214,7 +214,7 @@ def topics_md() -> str:
             f"- サーバーだけが送るもの: {names('server_only')}\n"
             f"- サーバーだけが受け取り、ほかには配らないもの: {names('server_reads')}\n"
             f"- ロボットの機器が自分のことを知らせるもの: {names('robot_info')}。サーバーは、機器ごとの分をまとめて配ります\n"
-            f"- {names('robot_data')} は、だれが送っても配ります。サーバーが計算に使うのは、上の 3 つのどれかを送った機器のものだけです\n\n"
+            f"- {names('robot_data')} は、だれが送っても配ります。サーバーが計算に使うのは、上のどれかを送った機器のものだけです\n\n"
             + commands_md() +
             "| トピック | 型 | 送る | 受け取る | 説明 |\n|---|---|---|---|---|\n"
             + "\n".join(rows) + "\n" + messages_md())
@@ -230,8 +230,8 @@ OUTPUTS = {
     "smabo-sim/smabo_sim/protocol_gen.py": sim,
     "smabo-app/test/face_schema.json": lambda: FACE_SCHEMA,
     "smabo-sim/tests/face_schema.json": lambda: FACE_SCHEMA,
-    "smabo-app/packages/smabo_server/test/odometry_cases.json": lambda: ODOMETRY_CASES,
     "smabo-ros/smabo_ros/test/odometry_cases.json": lambda: ODOMETRY_CASES,
+    "smabo-mcu/tests/odometry_cases.json": lambda: ODOMETRY_CASES,
     "smabo-protocol/TOPICS.md": topics_md,
 }
 

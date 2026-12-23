@@ -133,13 +133,15 @@
   "doc": "How the robot drives (/mobile_robot_info). m, rad, s; 0 or empty: not known.",
   "fields": [
    ["bool", "enabled", "it takes /cmd_vel now"],
-   ["bool", "measured", "how far it really moved is measured (/wheel_vels or its own /odom)"],
+   ["bool", "measured", "how far it really moved is measured (its own /odom)"],
    ["float64", "max_linear", "m/s"],
    ["float64", "max_angular", "rad/s"],
    ["float64", "max_lateral", "m/s sideways (linear.y of /cmd_vel); 0: it cannot move sideways and ignores linear.y"],
+   ["float64", "min_turning_radius", "m; 0: it turns on the spot (a car-like base cannot)"],
    ["float64", "wheel_separation", "for a left and a right wheel"],
    ["float64", "wheel_radius", ""],
-   ["string", "odom_frame", "the frames of the /odom made from /wheel_vels"],
+   ["string[]", "wheel_joints", "its wheels in /joint_states (rad, rad/s), in the order of the drive; for two wheels, left then right"],
+   ["string", "odom_frame", "the frames of its /odom"],
    ["string", "base_frame", ""],
    ["smabo_interfaces/OdomCovariance", "covariance", ""],
    ["float64", "front", "from base_link to the robot's edge on each side; all four or none"],
@@ -152,7 +154,8 @@
   "doc": "A joint of the robot. rad (prismatic: m), as in /joint_trajectory and /joint_states.",
   "fields": [
    ["string", "name", ""],
-   ["string", "type", "revolute | prismatic (empty: revolute)"],
+   ["string", "type", "revolute | prismatic | continuous (turns round and round, no min and max) (empty: revolute)"],
+   ["string", "command", "position: /joint_trajectory | velocity: /joint_command (empty: position)"],
    ["float64", "min", ""],
    ["float64", "max", ""],
    ["bool", "has_home", ""],
@@ -201,18 +204,35 @@
   ]
  },
  "Sensor": {
-  "doc": "Where a distance sensor sits, seen from base_link.",
+  "doc": "Where a distance sensor sits, seen from base_link (REP 103: x forward, y left, z up).",
   "fields": [
    ["string", "name", "the header.frame_id of its /range or /scan"],
    ["float64", "x", "m, forward"],
    ["float64", "y", "m, left"],
-   ["float64", "yaw", "rad, left positive"]
+   ["float64", "z", "m, up (0: not known)"],
+   ["float64", "yaw", "rad, left positive"],
+   ["float64", "pitch", "rad, down positive (0: level)"]
   ]
  },
  "SensorInfo": {
   "doc": "The robot's distance sensors (/sensor_info).",
   "fields": [
    ["smabo_interfaces/Sensor[]", "sensors", ""]
+  ]
+ },
+ "SensorValue": {
+  "doc": "One value a sensor measured.",
+  "fields": [
+   ["string", "name", "e.g. temperature"],
+   ["float64", "value", ""],
+   ["string", "unit", "e.g. C, %, lx (empty: none)"]
+  ]
+ },
+ "SensorValues": {
+  "doc": "Values of sensors of any kind (/sensor_values).",
+  "fields": [
+   ["string", "device", "who measured them (e.g. smabo-mcu, an extension's name)"],
+   ["smabo_interfaces/SensorValue[]", "values", ""]
   ]
  },
  "Markers": {
@@ -224,7 +244,8 @@
  "CameraSnapshot": {
   "doc": "Take one photo (/camera/snapshot). Answered on /camera/snapshot/result.",
   "fields": [
-   ["string", "id", ""]
+   ["string", "id", ""],
+   ["string", "camera", "which camera, a name in /cameras (empty: the phone's)"]
   ]
  },
  "CameraSnapshotResult": {
@@ -235,6 +256,25 @@
    ["string", "reason", "camera_off ..."],
    ["string", "mime", "image/jpeg"],
    ["uint8[]", "data", "the image file"]
+  ]
+ },
+ "Camera": {
+  "doc": "A camera of the robot.",
+  "fields": [
+   ["string", "name", "what /camera/snapshot asks for (the phone's: phone)"],
+   ["string", "parent", "what it is fixed to: base_link, or the name of an arm (it moves with its tip)"],
+   ["float64[3]", "xyz", "m, from the parent"],
+   ["float64[3]", "rpy", "rad, roll pitch yaw from the parent; all 0: looking forward along x"],
+   ["float64", "hfov", "rad, how wide it sees (0: not known)"],
+   ["uint32", "width", "pixels of a photo (0: not known)"],
+   ["uint32", "height", ""],
+   ["string", "depth", "rgbd: it also measures how far each pixel is (empty: no)"]
+  ]
+ },
+ "Cameras": {
+  "doc": "The robot's cameras (/cameras).",
+  "fields": [
+   ["smabo_interfaces/Camera[]", "cameras", ""]
   ]
  },
  "CameraPreview": {
@@ -297,15 +337,6 @@
   "doc": "Everything connected to the server (/server/clients).",
   "fields": [
    ["smabo_interfaces/Client[]", "clients", ""]
-  ]
- },
- "WheelVels": {
-  "doc": "How fast the left and the right wheel turn (/wheel_vels). The server works out /odom from it.",
-  "fields": [
-   ["std_msgs/Header", "header", ""],
-   ["float64", "left", "m/s"],
-   ["float64", "right", "m/s"],
-   ["float64", "dt", "s, since the one before"]
   ]
  }
 }
