@@ -226,10 +226,10 @@
     "/llm/response"
   ],
   "notes": {
-    "/mobile_robot_info": "走行の情報（今走れるか・動いた量を測れるか・速さの上限・車輪の間隔と半径・車体の大きさ）。走らせる機器が、つないだときと変わったときに送る。サーバーは、つながっている機器の分をまとめて配る。走らせる側（LLM のツール・オドメトリの計算・smabo-web・smabo-ros）は、これを読む。front・back・left・right は障害物の手前で止まるために使う（なければ smabo の大きさ）",
+    "/mobile_robot_info": "走行の情報（今走れるか・動いた量を測れるか・速さの上限・横に動けるか・車輪の間隔と半径・車体の大きさ）。走らせる機器が、つないだときと変わったときに送る。サーバーは、つながっている機器の分をまとめて配る。走らせる側（LLM のツール・オドメトリの計算・smabo-web・smabo-ros）は、これを読む。front・back・left・right は障害物の手前で止まるために使う（なければ smabo の大きさ）",
     "/camera/snapshot": "カメラの写真を 1 枚求める。サーバーの LLM のツール look が使う。サーバーだけが送れる。結果は /camera/snapshot/result に同じ id で返す",
     "/camera/snapshot/result": "/camera/snapshot の結果。status は succeeded（data は長い辺が 768 px までの JPEG）・rejected（reason: camera_off）・aborted。サーバーだけが受け取り、ほかには配らない",
-    "/cmd_vel": "走行指令（速度と角速度）",
+    "/cmd_vel": "走行指令（速度と角速度）。横の速さ（linear.y）は、/mobile_robot_info の max_lateral が 0 より大きい機器だけが使い、ほかは無視する",
     "/config": "smabo-mcu の今の設定（Wi-Fi を除く JSON）。変わったとき。設定画面が読み直すために使う。サーバーは読まない。項目はファームウェアで変わるので、型は付けていない",
     "/robot_face/expression": "表情の切り替え。結果は /robot_face/expression/result に同じ id で返る",
     "/robot_face/expression/result": "/robot_face/expression の結果。status は succeeded・rejected（reason: unknown_name・empty）",

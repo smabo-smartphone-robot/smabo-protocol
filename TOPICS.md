@@ -24,8 +24,8 @@ goal に id と引数を送ると、受け手（goal に申し込み、result �
 
 | トピック | 型 | 送る | 受け取る | 説明 |
 |---|---|---|---|---|
-| `/mobile_robot_info` | `smabo_interfaces/msg/MobileRobotInfo` | mcu, server | web, ros, server | 走行の情報（今走れるか・動いた量を測れるか・速さの上限・車輪の間隔と半径・車体の大きさ）。走らせる機器が、つないだときと変わったときに送る。サーバーは、つながっている機器の分をまとめて配る。走らせる側（LLM のツール・オドメトリの計算・smabo-web・smabo-ros）は、これを読む。front・back・left・right は障害物の手前で止まるために使う（なければ smabo の大きさ） |
-| `/cmd_vel` | `geometry_msgs/msg/Twist` | web, app, ros | mcu, ros | 走行指令（速度と角速度） |
+| `/mobile_robot_info` | `smabo_interfaces/msg/MobileRobotInfo` | mcu, server | web, ros, server | 走行の情報（今走れるか・動いた量を測れるか・速さの上限・横に動けるか・車輪の間隔と半径・車体の大きさ）。走らせる機器が、つないだときと変わったときに送る。サーバーは、つながっている機器の分をまとめて配る。走らせる側（LLM のツール・オドメトリの計算・smabo-web・smabo-ros）は、これを読む。front・back・left・right は障害物の手前で止まるために使う（なければ smabo の大きさ） |
+| `/cmd_vel` | `geometry_msgs/msg/Twist` | web, app, ros | mcu, ros | 走行指令（速度と角速度）。横の速さ（linear.y）は、/mobile_robot_info の max_lateral が 0 より大きい機器だけが使い、ほかは無視する |
 | `/config` | `std_msgs/msg/String` | mcu | web, ros | smabo-mcu の今の設定（Wi-Fi を除く JSON）。変わったとき。設定画面が読み直すために使う。サーバーは読まない。項目はファームウェアで変わるので、型は付けていない |
 | `/robot_face/expression` | `smabo_interfaces/msg/ExpressionCommand` | web, ros | app, ros | 表情の切り替え。結果は /robot_face/expression/result に同じ id で返る |
 | `/robot_face/expression/result` | `smabo_interfaces/msg/CommandResult` | app | web, ros, server | /robot_face/expression の結果。status は succeeded・rejected（reason: unknown_name・empty） |
@@ -210,10 +210,12 @@ string reason  # stopped | timeout | browser_took_over ...
 What a tool gave (/tools/result).
 
 ```
-string id       # the /tools/call's
-string status   # succeeded | aborted | rejected
-string reason   # why it was aborted or rejected
-string content  # text for the LLM
+string id          # the /tools/call's
+string status      # succeeded | aborted | rejected
+string reason      # why it was aborted or rejected
+string content     # text for the LLM
+string image_mime  # optional: a picture for the LLM to see, e.g. image/jpeg (the server passes it on only while tools may see the camera)
+string image_data  # optional: the picture, base64; at most 2 MB of base64 text
 ```
 
 ### OdomCovariance
@@ -237,6 +239,7 @@ bool enabled                                # it takes /cmd_vel now
 bool measured                               # how far it really moved is measured (/wheel_vels or its own /odom)
 float64 max_linear                          # m/s
 float64 max_angular                         # rad/s
+float64 max_lateral                         # m/s sideways (linear.y of /cmd_vel); 0: it cannot move sideways and ignores linear.y
 float64 wheel_separation                    # for a left and a right wheel
 float64 wheel_radius
 string odom_frame                           # the frames of the /odom made from /wheel_vels
@@ -297,6 +300,7 @@ string gripper_joint              # empty: no gripper
 float64 gripper_open              # that joint's position
 float64 gripper_closed
 smabo_interfaces/Box[] keep_out   # where the arm must not go
+float64[3] approach               # which way the fingers point, in the tip's frame (all 0: along the last step)
 ```
 
 ### JointInfo

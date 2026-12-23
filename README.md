@@ -73,7 +73,7 @@ python3 gen.py --check   # ずれていれば一覧を出して終了コード 1
 ## 結果の返る指令と、LLM・音声
 
 - `commands`: 結果の返る指令（発話 `say` は `/speech/say`、表情 `expression` は `/robot_face/expression`）。指令のトピックに id と引数を送ると、受け手（handler）が同じ id で result トピックに `CommandResult`（id・status・reason）を返す。status は ROS 2 のアクションに合わせて accepted・succeeded・aborted・rejected。id のない指令は受け付けない
-- ツールの登録（LLM 用）: 外部のプログラムは `/tools/list` に `ToolList`（`Tool` の並び。中身は MCP のツールの定義と同じで、名前・説明・引数の JSON Schema）を送って、サーバーの LLM や MCP サーバーにツールを出せる。結果は `/tools/status`（`ToolList` に付けた `id` が付く）。呼ばれると `/tools/call` に `ToolCall` が届くので、同じ id で `/tools/result` に `ToolResult` を返す。切れると、そのツールは消える。`moves` が true のツール（書かなければ true）は体を動かすツールとして扱い、サーバーの設定で体を動かすことを許したときだけ使える（1 度に 1 つ）。やめてほしいときは `/tools/cancel` に `ToolCancel` が届くので、動きをすぐに止める
+- ツールの登録（LLM 用）: 外部のプログラムは `/tools/list` に `ToolList`（`Tool` の並び。中身は MCP のツールの定義と同じで、名前・説明・引数の JSON Schema）を送って、サーバーの LLM や MCP サーバーにツールを出せる。結果は `/tools/status`（`ToolList` に付けた `id` が付く）。呼ばれると `/tools/call` に `ToolCall` が届くので、同じ id で `/tools/result` に `ToolResult` を返す。自分のカメラや絵を持つプログラムは、`ToolResult` の `image_mime`・`image_data`（base64、2 MB まで）で画像も返せる。サーバーは、ツールにカメラを見ることを許しているときだけ、画像を LLM と MCP に渡す。切れると、そのツールは消える。`moves` が true のツール（書かなければ true）は体を動かすツールとして扱い、サーバーの設定で体を動かすことを許したときだけ使える（1 度に 1 つ）。やめてほしいときは `/tools/cancel` に `ToolCancel` が届くので、動きをすぐに止める
 - カメラの写真（LLM 用）: サーバーは `/camera/snapshot`（id だけ）で smabo-app に写真を 1 枚求め、`/camera/snapshot/result` で受け取る。写真は、ほかには渡さない
 - 音声認識の依頼と返事: スマホの設定で音声認識をする場所に「機能拡張に送る」を選ぶと、`/speech/audio` に `id` と `data`（WAV。WebSocket では base64）、`language`（聞き取る言語）が届く。外部のプログラムは文字にして、同じ id で `/speech_to_text` に `id` と `text` を返す。失敗したら `text` を空にして `error` に理由を入れる。LLM（オンのとき）にも渡るのは、待っている id の返事だけ（60 秒以内の 1 回）。音声認識は LLM がオフでも動く。id のない `/speech/audio`・`/speech_to_text` は、録音や文字を知らせるだけ
 - LLM の会話（文字）: 外部のプログラムは `/llm/prompt` に `id` と `text`（`text` だけでもよい）を送って、サーバーの LLM の会話ホストに話しかけられる。会話ホストの答えは 1 回ごとに `/llm/response`（`LlmResponse`）で、申し込んだ相手に届く。`id` は頼んだプログラムにだけ返る。同じ `id` をもう一度送っても 2 回は処理せず、同じ返事を送る（返事から 60 秒まで）。もう一度頼むときは新しい `id` にする（失敗の返事も同じ扱い。つなぎ直しても同じプログラムなら覚えているので、`id` は UUID などの重ならない文字列にする）。`/speech_to_text` の文字は、LLM がオンならサーバーが会話ホストに渡すので、`/llm/prompt` に送り直さない
@@ -101,7 +101,7 @@ python3 gen.py --check   # ずれていれば一覧を出して終了コード 1
 |---|---|
 | `/cmd_vel` | 速さの指令（前後の速さと、向きを変える速さ） |
 | `/odom` | 今の位置と向き |
-| `/mobile_robot_info` | 移動ロボットの情報（走れるか・動いた量を測れるか・速さの上限・車輪の間隔と半径）。項目は [TOPICS.md](TOPICS.md) |
+| `/mobile_robot_info` | 移動ロボットの情報（走れるか・動いた量を測れるか・速さの上限・横に動けるか・車輪の間隔と半径）。項目は [TOPICS.md](TOPICS.md) |
 
 - `/mobile_robot_info` は、走らせる機器が、つないだときと変わったときに送る。複数の機器が送ったときは、走れるもののうち、先に知らせたものを使う
 - 左右 2 輪の速さを `/wheel_vels` で送れば、サーバーが `/odom` を計算する。自分で計算した位置を `/odom` として送るなら、`/wheel_vels` は要らない
