@@ -1,21 +1,19 @@
 # smabo-protocol
 
-*[English](./README_en.md) / 日本語*
+*English / [日本語](./README.ja.md)*
 
-> **smabo（スマボ）** は、手のひらサイズのスマホロボット（スマートフォンロボット）です。手持ちのスマホが顔とセンサーになり、工具なしでブロックのように組み立てられます。
-> このリポジトリは smabo のプロトコル定義（各リポジトリの写しを生成）です。使い方は [公式サイト](https://smabo-smartphone-robot.github.io/)、ほかのリポジトリは [smabo-smartphone-robot](https://github.com/smabo-smartphone-robot) を見てください。
->
-> *smabo is a palm-sized smartphone robot: your phone becomes its face and sensors, and it snaps together without tools. This repository is the protocol definition that generates each repository's copy. Guides: [smabo-smartphone-robot.github.io](https://smabo-smartphone-robot.github.io/)*
+> **smabo** is a palm-sized smartphone robot: your phone becomes its face and sensors, and it snaps together like blocks without tools.
+> This repository is the protocol definition that generates each repository's copy. Guides: [smabo-smartphone-robot.github.io/en](https://smabo-smartphone-robot.github.io/). Other repositories: [smabo-smartphone-robot](https://github.com/smabo-smartphone-robot).
 
-smabo のリポジトリどうしの決めごとの正本です。ここだけを直し、各リポジトリの写しは `gen.py` で作ります。
+This is the single source of the agreements between the smabo repositories. Edit only this repository; `gen.py` writes each repository's copy.
 
-正本（オレンジ）から、各リポジトリの写しを作ります。
+The copies in each repository are made from the source (orange).
 
 ```mermaid
 flowchart LR
   pj["protocol.json<br/>messages.json<br/>face_schema.json<br/>odometry_cases.json"] --> gen["gen.py"]
   gen --> web["smabo-web<br/>protocol.gen.ts"]
-  gen --> app["smabo-app<br/>protocol.g.dart<br/>（アプリとサーバー）"]
+  gen --> app["smabo-app<br/>protocol.g.dart<br/>(app and server)"]
   gen --> mcu["smabo-mcu<br/>protocol_gen.py"]
   gen --> ros["smabo-ros<br/>protocol_gen.py<br/>smabo_interfaces/msg"]
   gen --> sim["smabo-sim<br/>protocol_gen.py"]
@@ -24,168 +22,168 @@ flowchart LR
   class pj,gen here
 ```
 
-| ファイル | 中身 |
-|----------|------|
-| `protocol.json` | プロトコル番号、smabo の各プログラムがどのトピックを送り・受け取るか、サーバーの決まり、型、説明 |
-| `messages.json` | smabo 専用のメッセージの型（項目・型・説明）。項目の決まったやり取りは、すべてここか ROS の標準の型を使う |
-| `face_schema.json` | 表情の設定の形（smabo-app が配り、smabo-sim が同じものを真似る） |
-| `odometry_cases.json` | オドメトリのテストケース。smabo-mcu と smabo-ros（`odom_source:=ros`）の計算が同じ結果になることを、両方のテストで確かめる |
-| `TOPICS.md` | トピックの一覧表（生成） |
-| `gen.py` | 写しを作る・ずれを確かめる |
+| File | Contents |
+|------|----------|
+| `protocol.json` | Protocol number, the topics each smabo program sends and receives, the server's rules, types, descriptions |
+| `messages.json` | smabo's own message types (fields, types, descriptions). Everything with fixed fields uses one of these or a standard ROS type |
+| `face_schema.json` | The shape of the face settings (served by smabo-app, mirrored by smabo-sim) |
+| `odometry_cases.json` | Odometry test cases: the tests of smabo-mcu and smabo-ros (`odom_source:=ros`) check that both compute the same result |
+| `TOPICS.md` | Table of topics (generated) |
+| `gen.py` | Writes the copies and checks for drift |
 
-## 使い方
+## Usage
 
-smabo の各リポジトリを同じフォルダに並べてチェックアウトします（`smabo-repos/smabo-app`、
-`smabo-repos/smabo-protocol` …）。
+Check out the smabo repositories side by side in one folder (`smabo-repos/smabo-app`,
+`smabo-repos/smabo-protocol`, …).
 
 ```bash
-python3 gen.py           # 写しを書き出す（チェックアウトしていないリポジトリは飛ばす）
-python3 gen.py --check   # ずれていれば一覧を出して終了コード 1
+python3 gen.py           # write the copies (repositories that are not checked out are skipped)
+python3 gen.py --check   # list any drift and exit with code 1
 ```
 
-書き出す先:
+Where the copies go:
 
-| リポジトリ | ファイル |
-|------------|----------|
+| Repository | File |
+|------------|------|
 | smabo-web | `src/ws/protocol.gen.ts` |
-| smabo-app | `lib/core/wire/protocol.g.dart`、`test/face_schema.json`、`packages/smabo_server/lib/src/protocol.g.dart`（サーバーのトピックの表） |
-| smabo-mcu | `protocol_gen.py`、`tests/odometry_cases.json` |
-| smabo-ros | `smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py`、`smabo_interfaces/msg/*.msg`（`messages.json` の型）、`smabo_ros/test/odometry_cases.json` |
-| smabo-sim | `smabo_sim/protocol_gen.py`、`tests/face_schema.json` |
+| smabo-app | `lib/core/wire/protocol.g.dart`, `test/face_schema.json`, `packages/smabo_server/lib/src/protocol.g.dart` (the server's routing tables) |
+| smabo-mcu | `protocol_gen.py`, `tests/odometry_cases.json` |
+| smabo-ros | `smabo_ros_bridge/smabo_ros_bridge/protocol_gen.py`, `smabo_interfaces/msg/*.msg` (the types in `messages.json`), `smabo_ros/test/odometry_cases.json` |
+| smabo-sim | `smabo_sim/protocol_gen.py`, `tests/face_schema.json` |
 
-## メッセージの型
+## Message types
 
-- 項目の決まったものは、専用の型（`messages.json`）か ROS の標準の型で送る。WebSocket では rosbridge の形なので、`msg` がそのまま型の中身になる（例: `{"op": "publish", "topic": "/speech/say", "msg": {"id": "a1", "text": "こんにちは"}}`）
-- 省いた項目は、型の既定値（0・空・false。書いてあればその値）と同じ。速さの上限や大きさの 0 は「わからない」の意味
-- `std_msgs/String` のまま JSON や文字を入れるのは、次のものだけ: 項目が機器やファームウェアごとに違う設定（`/config`・`/phone/config`・`/vision/config`・`/vision/config/set`）、往復の確認（`/ping`・`/pong`）
-- ツールの `input_schema`（JSON Schema）と `args`（ツールごとに違う引数）は、型の中に JSON の文字列で入れる
+- What has fixed fields is sent as a type of its own (`messages.json`) or a standard ROS type. The WebSocket carries rosbridge's form, so `msg` is the message itself (e.g. `{"op": "publish", "topic": "/speech/say", "msg": {"id": "a1", "text": "Hello"}}`)
+- A field left out has the type's default (0, empty, false, or the one written there). A speed limit or a size of 0 means "not known"
+- Only these stay `std_msgs/String` with JSON or text inside: copies of settings, whose items differ with the device and the firmware (`/config`, `/phone/config`, `/vision/config`, `/vision/config/set`) and the round-trip check (`/ping`, `/pong`)
+- A tool's `input_schema` (a JSON Schema) and `args` (different for each tool) are JSON text inside their messages
 
-## つなぎ方
+## Connecting
 
-- どのプログラムも、同じアドレス `ws://<スマホ>:9090` につなぐ。サーバーは、それが smabo のプログラムか、自分で作ったプログラムかを区別しない
-- `/hello`（`Hello`）で、名前・版・プロトコル番号と、あれば設定の REST API の番号（`http_port`）を知らせる。名前は自由で、登録は要らない。使うのは、表示・設定の中継先（`http://<スマホ>:9090/devices/<名前>/…`）・プロトコル番号の警告だけ。送らなくてもつながり、IP アドレスで表示される
-- 送るトピックを `advertise`、受け取るトピックを `subscribe` する。独自のトピックも使える
-- 届く相手: `subscribe` した全員に届く。自分が送ったものは戻らない。`/cmd_vel` などの指令も同じで、誰が送ったものでも読める
-- サーバーだけが送るもの（`/server/info`・`/tools/call` など）は、ほかが送ると捨てる。サーバーだけが受け取るもの（`/hello`・`/llm/prompt` など）は、申し込んでも届かない。一覧は [TOPICS.md](TOPICS.md)
-- つながっているものの一覧: サーバーは `/server/clients`（`ServerClients`）で、名前・版・アドレス・接続した時刻・送ったトピックと受け取っているトピック・ロボットの機器かどうかを知らせる
-- 人が操縦する画面は、つないだあとに `{"op": "control", "action": "join"}` を送る。操縦できるのは、送った画面のうち 1 つだけになる。スマホの設定で「外部に送らない」と選んだトピックも、この画面には届く
+- Every program connects to the same address, `ws://<phone>:9090`. The server does not tell smabo's own programs from yours
+- `/hello` (`Hello`) gives a name, a version, the protocol number and, if there is one, the port of a REST settings API (`http_port`). Any name will do, with nothing to set up. It is used only to be shown, to relay settings (`http://<phone>:9090/devices/<name>/…`) and to warn about a different protocol number. Without it you still connect, shown by your IP address
+- `advertise` the topics you send and `subscribe` to those you want. Topics of your own work too
+- Who gets a topic: everyone who sent `subscribe` for it, never the sender. Commands such as `/cmd_vel` are no different: whoever sent them, they can be read
+- What only the server says (`/server/info`, `/tools/call` …) is dropped when anyone else sends it. What only the server reads (`/hello`, `/llm/prompt` …) is not handed on. See [TOPICS.md](TOPICS.md)
+- Who is connected: the server tells it on `/server/clients` (`ServerClients`): name, version, address, when it connected, the topics it sent and reads, and whether it is a device of the robot
+- A screen people drive from sends `{"op": "control", "action": "join"}` after connecting. Of the screens that did, one drives at a time. They also get the topics the phone's user chose not to send outside
 
-## 結果の返る指令と、LLM・音声
+## Commands with a result, the LLM and speech
 
-- `commands`: 結果の返る指令（発話 `say` は `/speech/say`、表情 `expression` は `/robot_face/expression`）。指令のトピックに id と引数を送ると、受け手（handler）が同じ id で result トピックに `CommandResult`（id・status・reason）を返す。status は ROS 2 のアクションに合わせて accepted・succeeded・aborted・rejected。id のない指令は受け付けない
-- ツールの登録（LLM 用）: 外部のプログラムは `/tools/list` に `ToolList`（`Tool` の並び。中身は MCP のツールの定義と同じで、名前・説明・引数の JSON Schema）を送って、サーバーの LLM や MCP サーバーにツールを出せる。結果は `/tools/status`（`ToolList` に付けた `id` が付く）。呼ばれると `/tools/call` に `ToolCall` が届くので、同じ id で `/tools/result` に `ToolResult` を返す。自分のカメラや絵を持つプログラムは、`ToolResult` の `image_mime`・`image_data`（base64、2 MB まで）で画像も返せる。サーバーは、ツールにカメラを見ることを許しているときだけ、画像を LLM と MCP に渡す。切れると、そのツールは消える。`moves` が true のツール（書かなければ true）は体を動かすツールとして扱い、サーバーの設定で体を動かすことを許したときだけ使える（1 度に 1 つ）。やめてほしいときは `/tools/cancel` に `ToolCancel` が届くので、動きをすぐに止める
-- カメラの写真（LLM 用）: サーバーは `/camera/snapshot`（id と、カメラの名前 `camera`）で写真を 1 枚求め、`/camera/snapshot/result` で受け取る。`camera` が空か `phone` なら smabo-app が、ほかの名前ならそのカメラを持つプログラムが答える。写真は、ほかには渡さない
-- 音声認識の依頼と返事: スマホの設定で音声認識をする場所に「機能拡張に送る」を選ぶと、`/speech/audio` に `id` と `data`（WAV。WebSocket では base64）、`language`（聞き取る言語）が届く。外部のプログラムは文字にして、同じ id で `/speech_to_text` に `id` と `text` を返す。失敗したら `text` を空にして `error` に理由を入れる。LLM（オンのとき）にも渡るのは、待っている id の返事だけ（60 秒以内の 1 回）。音声認識は LLM がオフでも動く。id のない `/speech/audio`・`/speech_to_text` は、録音や文字を知らせるだけ
-- LLM の会話（文字）: 外部のプログラムは `/llm/prompt` に `id` と `text`（`text` だけでもよい）を送って、サーバーの LLM の会話ホストに話しかけられる。会話ホストの答えは 1 回ごとに `/llm/response`（`LlmResponse`）で、申し込んだ相手に届く。`id` は頼んだプログラムにだけ返る。同じ `id` をもう一度送っても 2 回は処理せず、同じ返事を送る（返事から 60 秒まで）。もう一度頼むときは新しい `id` にする（失敗の返事も同じ扱い。つなぎ直しても同じプログラムなら覚えているので、`id` は UUID などの重ならない文字列にする）。`/speech_to_text` の文字は、LLM がオンならサーバーが会話ホストに渡すので、`/llm/prompt` に送り直さない
-- smabo-ros の smabo_ros_bridge は、これらを ROS 2 のアクション（`/smabo/say`・`/smabo/set_expression`）とトピックにし、設定（REST）をサービス（`/smabo/mcu/get_config` など）にする
+- `commands`: commands that answer (`say` on `/speech/say`, `expression` on `/robot_face/expression`). Send an id and the arguments on the command topic; the handler answers on the result topic with a `CommandResult` (id, status, reason) and the same id. Status follows ROS 2 actions: accepted, succeeded, aborted, rejected. A command without an id is not taken
+- Registering tools (for the LLM): a program outside the phone sends a `ToolList` on `/tools/list` (`Tool`s: what an MCP tool definition has, a name, a description and a JSON Schema of the arguments) to offer tools to the server's LLM and MCP server. The answer comes on `/tools/status` (with the `id` of the `ToolList`). A call arrives on `/tools/call` as a `ToolCall`; answer on `/tools/result` with a `ToolResult` and the same id. A program with its own camera or pictures can also send a picture in the `ToolResult`'s `image_mime` and `image_data` (base64, up to 2 MB). The server passes it to the LLM and MCP only while tools are allowed to see the camera. The tools go away when the program disconnects. A tool whose `moves` is true (the default) moves the robot and can be used only when the server's settings allow motion (one at a time). When a call should end, `/tools/cancel` brings a `ToolCancel`: stop the motion at once
+- A photo from the camera (for the LLM): the server asks for one with `/camera/snapshot` (an id and the camera's name, `camera`) and gets it on `/camera/snapshot/result`. With `camera` empty or `phone` smabo-app answers; with another name, the program that has that camera does. It is passed on to nobody else
+- Asking for speech recognition: with "Send to an extension" chosen in the phone's settings as where speech is recognized, `/speech/audio` arrives with an `id`, `data` (a WAV; base64 on the WebSocket) and `language` (what the phone listens for). The program turns it into text and answers on `/speech_to_text` with the same `id` and the `text`; when it fails, with an empty `text` and why in `error`. Only the answer to an id being waited for also goes to the LLM, while it is on (once, within 60 seconds). Speech recognition works with the LLM off too. Without an id, both topics only tell of a recording or a text
+- Talking to the LLM in text: a program outside the phone sends an `id` and a `text` (or the `text` alone) on `/llm/prompt` to the server's LLM conversation host. Each answer goes to those who subscribed, on `/llm/response` (`LlmResponse`). The `id` comes back to the program that asked only. The same `id` sent again is not answered twice: the same reply is sent once more (until 60 seconds after it). To ask again, also after a failure, use a new `id`. It is remembered over a reconnection of the same program, so use strings that do not repeat, such as UUIDs. While the LLM is on, the server itself passes the text of `/speech_to_text` to the conversation host, so do not send it again on `/llm/prompt`
+- smabo-ros's smabo_ros_bridge turns these into ROS 2 actions (`/smabo/say`, `/smabo/set_expression`) and topics, and the settings (REST) into services (`/smabo/mcu/get_config` …)
 
-## 関節の一覧（関節を動かす機器を替えられるようにする）
+## The list of joints (so that what drives the joints can change)
 
-関節を動かす側（LLM のツール・smabo-web・smabo-ros・スマホの追従）と、関節を動かす機器（今はマイコン）は、次の 3 つだけでやり取りする。機器の設定（`servos` など）を読むのは、設定画面だけ。
+Whatever moves joints (the LLM's tools, smabo-web, smabo-ros, the phone's tracking) and the device that drives them (now smabo-mcu) share only these three. Only the settings screen reads the device's settings (`servos` …).
 
-| トピック | 内容 |
+| Topic | What it carries |
 |---|---|
-| `/joint_trajectory` | 動きの指令（関節の名前・位置・時刻） |
-| `/joint_states` | 今の位置 |
-| `/joint_info` | 関節の一覧（名前・種類・範囲・速さの上限・有効か・実際の位置を読めるか・位置と速さのどちらで動かすか）。項目は [TOPICS.md](TOPICS.md) |
-| `/joint_command` | 速さで動かす関節の指令（`sensor_msgs/JointState` の名前と速さ） |
+| `/joint_trajectory` | Where to move (joint names, positions, times) |
+| `/joint_states` | Where the joints are |
+| `/joint_info` | The list of joints (name, type, range, speed limit, whether it is on, whether its real position can be read, whether it is moved by position or by speed); the fields are in [TOPICS.md](TOPICS.md) |
+| `/joint_command` | Commands for joints moved by their speed (the names and speeds of a `sensor_msgs/JointState`) |
 
-- 一覧は、関節を動かす機器が、つないだときと変わったときに `/joint_info` で送る（マイコンは `robot_info.py` で設定から作る）
-- 機器が複数あるときは、サーバーが 1 つにまとめて配る。同じ名前の関節があれば、先に知らせた機器のものになる
-- 回り続ける関節（360° サーボなど）は、種類を `continuous`、`command` を `velocity` にする。範囲はなく、`/joint_command` で動かす。0.5 秒指令がなければ止める。LLM のツールは `spin_joint` で動かす
-- アームを持つ機器は、一覧の `arms` でアームの形（URDF の関節の並び・グリッパー）も知らせられる。すると、サーバーの LLM のツール（`move_arm`・`set_gripper`）が、どのアームでも手先を動かせる。なくても、関節ごとには動かせる。マイコンでは、設定の `arms` にある
+- The device that drives the joints sends the list as `/joint_info` on connecting and when it changes (smabo-mcu makes it from its settings in `robot_info.py`)
+- With several devices the server puts the lists together into one; a joint named in two belongs to the device that told it first
+- A joint that keeps turning (a 360° servo, say) has the type `continuous` and the `command` `velocity`. It has no range and is moved with `/joint_command`; it stops when no command has come for 0.5 seconds. The LLM's tool `spin_joint` moves it
+- A device with an arm can also tell the arm's shape (the joints in a row as in a URDF, and the gripper) in the list's `arms`. The server's LLM tools (`move_arm`, `set_gripper`) then move the tip of any arm. Without it the joints can still be moved one by one. On smabo-mcu it is in the settings, `arms`
 
-## 移動ロボットの情報（走らせる機器を替えられるようにする）
+## The mobile robot (so that what drives the robot can change)
 
-走らせる側（LLM のツール・smabo-web・smabo-ros・スマホの追従）と、走らせる機器（今はマイコン）も、同じように次の 3 つでやり取りする。
+In the same way, whatever drives the robot (the LLM's tools, smabo-web, smabo-ros, the phone's tracking) and the device that turns the motors (now smabo-mcu) share these three.
 
-| トピック | 内容 |
+| Topic | What it carries |
 |---|---|
-| `/cmd_vel` | 速さの指令（前後の速さと、向きを変える速さ） |
-| `/odom` | 今の位置と向き |
-| `/mobile_robot_info` | 移動ロボットの情報（走れるか・動いた量を測れるか・速さの上限・横に動けるか・その場で回れるか・車輪の間隔と半径）。項目は [TOPICS.md](TOPICS.md) |
+| `/cmd_vel` | How fast to go (forward and turning) |
+| `/odom` | Where it is and which way it faces |
+| `/mobile_robot_info` | The mobile robot: whether it drives, whether its movement is measured, speed limits, whether it moves sideways, whether it turns on the spot, the wheels' separation and radius; the fields are in [TOPICS.md](TOPICS.md) |
 
-- `/mobile_robot_info` は、走らせる機器が、つないだときと変わったときに送る。複数の機器が送ったときは、走れるもののうち、先に知らせたものを使う
-- 車のようにその場で回れない台車は、`min_turning_radius`（曲がれるいちばん小さい円の半径、m）を送る。サーバーの LLM には `turn` を出さず、smabo-web はその場の回転を送らない
-- 動いた量を測れる機器（`measured`）は、自分で積分した位置を `/odom` として送る（smabo-mcu はこの形）。サーバーは計算しない。車輪は `/joint_states` に、`/mobile_robot_info` の `wheel_joints` の名前で、角度（rad）と速さ（rad/s）を送る（ROS 2 の joint_state_broadcaster と同じ形）
-- 外部のナビゲーションの設定（速さの上限・ロボットの大きさ）は、`/mobile_robot_info` からは変わらない。例えば smabo-ros では、`nav2_params.yaml` で合わせる
+- The device that drives sends `/mobile_robot_info` on connecting and when it changes. Of several, the first that can drive counts
+- A base that cannot turn on the spot, like a car, sends `min_turning_radius` (the radius of the smallest circle it can turn in, m). The server then offers the LLM no `turn`, and smabo-web sends no turning on the spot
+- A device whose movement is measured (`measured`) sends the position it integrated itself as `/odom` (smabo-mcu does). The server computes none. The wheels go on `/joint_states`, named as in `wheel_joints` of `/mobile_robot_info`, with their angle (rad) and speed (rad/s), as ROS 2's joint_state_broadcaster sends them
+- The settings of a navigation program outside (speed limits, the robot's size) do not follow `/mobile_robot_info`; with smabo-ros, for example, set them in `nav2_params.yaml`
 
-## 距離センサー（障害物の手前で止まる）
+## Distance sensors (stopping before obstacles)
 
-サーバーの LLM のツール `move` は、距離を測るものなら種類を問わず、その値で障害物の手前で止まる。やり取りは次の 3 つ。
+The server's LLM tool `move` stops before obstacles from the readings of anything that measures distances, whatever its kind. Three topics are used.
 
-| トピック | 内容 |
+| Topic | Contents |
 |---|---|
-| `/scan` | LiDAR の 1 周（`sensor_msgs/LaserScan`） |
-| `/range` | 距離センサー 1 つの値（`sensor_msgs/Range`）。`header.frame_id` がセンサーの名前。`null` か `max_range` 以上は「何もない」（ROS 2 では `+Inf`）、0 は「当たっている」 |
-| `/sensor_info` | センサーの取り付け位置（前後・左右・高さ・向き・下向きの角度）。項目は [TOPICS.md](TOPICS.md) |
+| `/scan` | One turn of a LiDAR (`sensor_msgs/LaserScan`) |
+| `/range` | One distance sensor's reading (`sensor_msgs/Range`). `header.frame_id` is the sensor's name. `null`, or `max_range` or more, means nothing is there (`+Inf` in ROS 2); 0 means touched |
+| `/sensor_info` | Where the sensors sit (forward, sideways, height, direction, downward angle); the fields are in [TOPICS.md](TOPICS.md) |
 
-- センサーを持つ機器は、`/sensor_info` で位置を、`/range` で値を送る（1 秒に 5 回以上）。マイコンは、設定の `sensors` と `lidar` から位置を作る。マイコンにセンサーを足す方法は、[smabo-mcu の README](https://github.com/smabo-smartphone-robot/smabo-mcu#センサーを足す)
-- センサーだけの機器でもよい。そのときは `/mobile_robot_info` を送らない（移動ロボットの情報を送った機器が、走る機器になるため）
-- サーバーは、進む向きの、ロボットの幅の中にある物だけを見る。ロボットの端から 10 cm 手前で止める。0.6 秒より古い値は使わず、走行中にセンサーの値が来なくなったら止める。センサーがなければ、止まらずに走り、結果で「見ていない」と伝える
-- 下に向けたセンサー（`pitch` が正）の値は、床までの距離以上なら障害物として扱わない。障害物までの距離は、床に沿った長さに直す
-- 見るのは `move` だけ。その場の旋回（`turn`）・アーム・人の操作・外部のナビゲーションは止めない
+- A device with sensors sends their places on `/sensor_info` and the readings on `/range` (5 or more per second). smabo-mcu makes the places from its settings (`sensors` and `lidar`). To add a sensor to smabo-mcu, see [smabo-mcu's README](https://github.com/smabo-smartphone-robot/smabo-mcu#adding-a-sensor)
+- A device may have sensors only; then do not send `/mobile_robot_info` (the device that sends the mobile robot's information becomes the one that drives)
+- The server looks only at things in the direction of travel and within the robot's width, and stops 10 cm before the robot's edge reaches them. Readings older than 0.6 seconds are not used, and it stops when a sensor falls silent on the way. Without a sensor it drives without stopping and the result says that nothing looked
+- A sensor tilted down (`pitch` positive) reading the floor's distance or more is not taken as an obstacle. The distance to an obstacle is turned into the length along the floor
+- Only `move` looks. Turning on the spot (`turn`), the arm, a person's driving and a navigation program outside are not stopped
 
-## カメラ
+## Cameras
 
-| トピック | 内容 |
+| Topic | Contents |
 |---|---|
-| `/cameras` | カメラの一覧（名前・付いている所・位置・向き・画角・解像度・深さを測れるか）。項目は [TOPICS.md](TOPICS.md) |
+| `/cameras` | The list of cameras (name, what it is fixed to, position, direction, field of view, resolution, whether it measures depth); the fields are in [TOPICS.md](TOPICS.md) |
 
-- カメラを持つ機器は、つないだときと変わったときに `/cameras` を送る。サーバーがまとめて配る。同じ名前のカメラがあれば、先に知らせた機器のものになる
-- スマホのカメラは、smabo-app が `phone` という名前で知らせる
-- `parent` にアームの名前を入れると、その手先に付いたカメラになる。サーバーは、関節の角度から今の位置を計算する
-- カメラが 2 台以上あるときだけ、LLM のツール `look` にカメラを選ぶ引数が出る
+- A device with cameras sends `/cameras` on connecting and when they change. The server puts the lists together; a camera named twice belongs to the device that told it first
+- smabo-app tells of the phone's camera by the name `phone`
+- With an arm's name in `parent`, the camera sits on that arm's tip. The server works out where it is now from the joint angles
+- Only with two or more cameras does the LLM's tool `look` get an argument to choose one
 
-## センサーの値・電池・部品の状態
+## Sensor values, batteries and the state of parts
 
-| トピック | 内容 |
+| Topic | Contents |
 |---|---|
-| `/sensor_values` | 任意のセンサーの値（送り元の名前と、値の名前・値・単位の並び） |
-| `/battery_state` | 電池（`sensor_msgs/BatteryState`）。どの電池かは `location` で見分ける。スマホの電池は `phone` |
-| `/diagnostics` | 部品の状態（`diagnostic_msgs/DiagnosticArray`）。レベル 1 が警告、2 がエラー、0 で直った |
+| `/sensor_values` | Values of any sensor (the sender's name, and a list of value names, values and units) |
+| `/battery_state` | A battery (`sensor_msgs/BatteryState`). `location` tells which battery; the phone's is `phone` |
+| `/diagnostics` | The state of parts (`diagnostic_msgs/DiagnosticArray`). Level 1 is a warning, 2 an error, 0 fixed |
 
-- 値は、送り元と値の名前ごとに、サーバーと smabo-web が最新を持つ。1 つの送り元が、値ごとに別のメッセージで送ってもよい
-- サーバーは、`get_status` で LLM に値・電池・警告以上の問題を伝える。切れた送り元の分は消える
+- The server and smabo-web keep the latest by sender and value name. One sender may send each value in a message of its own
+- With `get_status` the server tells the LLM the values, the batteries and the problems from warnings up. A sender that disconnects is dropped
 
-## 止める仕組み
+## Stopping
 
-| トピック | 内容 |
+| Topic | Contents |
 |---|---|
-| `/emergency_stop` | true で止めて止めたまま、false で解除（`std_msgs/Bool`） |
+| `/emergency_stop` | true stops and keeps it stopped, false releases (`std_msgs/Bool`) |
 
-- 止めている間、サーバーは、だれの `/cmd_vel`・`/joint_trajectory`・`/joint_command` も配らない。LLM の動きも中断し、動くツールを断る
-- サーバーは今の状態を、あとからつないだ相手にも渡す
-- 機器は、true を受けたらモーターと関節を止め、解除まで指令を受けない
-- これはソフトウェアの停止で、安全装置ではない。人に危険があるロボットには、電源を切るハードウェアの非常停止を付ける
+- While stopped the server hands on nobody's `/cmd_vel`, `/joint_trajectory` or `/joint_command`. It also ends the LLM's moves and refuses the moving tools
+- The server gives the present state to those that connect later too
+- On true a device stops its motors and joints and takes no commands until released
+- This is a stop in software, not a safety device. A robot that can hurt people needs a hardware emergency stop that cuts the power
 
-## ロボットの機器になる方法
+## Being a device of the robot
 
-サーバーは、`/joint_info`・`/mobile_robot_info`・`/sensor_info` のどれかを送った接続を、ロボットの機器として扱う。マイコンも、自分で作ったプログラムも同じ（ROS は要らない。smabo-ros は、そうしたプログラムの 1 つ）。
+The server takes a connection that sent any of `/joint_info`, `/mobile_robot_info` and `/sensor_info` for a device of the robot. smabo-mcu and a program of yours are the same in this (no ROS needed; smabo-ros is one such program).
 
-1. `ws://<スマホ>:9090` につなぎ、`/server/info` の `protocol` が、自分の番号と同じかを見る
-2. `/hello` を送り、動かせるもの・測れるものを `/mobile_robot_info`・`/joint_info`・`/sensor_info` で知らせる
-3. `/cmd_vel`・`/joint_trajectory` を受けて動かし、`/odom`・`/joint_states` を送り続ける
+1. Connect to `ws://<phone>:9090` and check that `protocol` in `/server/info` is your own number
+2. Send `/hello`, then tell what you can move and measure with `/mobile_robot_info`, `/joint_info` and `/sensor_info`
+3. Take `/cmd_vel` and `/joint_trajectory`, and keep sending `/odom` and `/joint_states`
 
-機器でないプログラムが送った `/odom`・`/joint_states`・`/scan`・`/range` は、申し込んだ相手に配るだけで、サーバーは計算に使わない。
+`/odom`, `/joint_states`, `/scan` and `/range` from a program that is not a device are handed to those who read them; the server does not use them for its own work.
 
-サーバーがすること（どのプログラムにも同じ）:
+What the server does, the same for every program:
 
-- 機器は複数つなげる（例: 台車はマイコン、アームは別のプログラム）。`/cmd_vel` と `/joint_trajectory` は、すべての機器に届くので、自分のものでない関節などの指令は無視する。切れた機器の分は、一覧から消える
-- 指令に優先順位はない（`/emergency_stop` で止めている間だけは配らない）。操縦する画面と、ほかのプログラムが同時に送ると、両方が機器に届く。ナビゲーション中は手動の操作をしないなど、使う人が気をつける。操縦する画面どうしは、操縦できるのは 1 つだけ
+- Several devices may connect (e.g. smabo-mcu for the mobile robot, another program for the arm). Every device gets `/cmd_vel` and `/joint_trajectory`, so ignore what is not yours, such as joints you do not have. What a device had is gone when it disconnects
+- No command comes before another (except that none is handed on while `/emergency_stop` stops them). When a screen people drive from and another program send at the same time, both reach the device: it is up to you, for example, not to drive by hand during navigation. Among those screens, one drives at a time
 
-機器の側が守ること:
+What a device must do:
 
-- `/cmd_vel` が 0.5 秒とぎれたら止まる。サーバーとの接続が切れたら、台車も関節も止める
-- 自分の速さの上限と、関節の範囲に収める
-- 動かせなくなったら（ドライバーが落ちたなど）、接続を閉じる
+- Stop when `/cmd_vel` breaks off for 0.5 s; stop the wheels and the joints when the connection to the server is lost
+- Keep within its own speed limits and the joints' ranges
+- Close the connection when it can no longer move (e.g. its driver died)
 
-## 変えるとき
+## Making a change
 
-1. `protocol.json` と `messages.json` を直す。トピック名を変える・消す、メッセージの型や意味を変えるときは `protocol` を 1 つ上げる
-2. `python3 gen.py` で写しを作り、各リポジトリでテストを通してコミットする
+1. Edit `protocol.json` and `messages.json`. When you rename or remove a topic, or change a message's type or meaning, raise `protocol` by one.
+2. Run `python3 gen.py` to write the copies, make each repository's tests pass, and commit.
 
-## バージョンと互換性
+## Versions and compatibility
 
-組み合わせられるのは、プロトコル番号（`protocol.json` の `protocol`）が同じものどうしだけ。
-サーバー（smabo-app）は、つないできたクライアントの `/hello` のプロトコル番号が違うと、ログに出して知らせます（つなぐことはできます）。
+Only parts with the same protocol number (`protocol` in `protocol.json`) work together.
+The server (smabo-app) logs it when a client's `/hello` carries a different protocol number (the client can still connect).
